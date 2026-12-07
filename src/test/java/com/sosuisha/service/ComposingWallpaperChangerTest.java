@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import com.sosuisha.domain.model.Alignment;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.model.WallpaperChange;
 import com.sosuisha.domain.repository.MonitorSettingsRepository;
@@ -116,9 +118,11 @@ class ComposingWallpaperChangerTest {
             recordingRepository(
                 new ArrayList<>(),
                 Map.of(
-                    "left", new MonitorSettings(
-                        Optional.of(Path.of("left-photos")), Optional.of(leftCurrent),
-                        Alignment.LEFT, FillColor.WHITE
+                    "left", MonitorSettings.DEFAULT.with(
+                        Area.WHOLE, new AreaSettings(
+                            Optional.of(Path.of("left-photos")), Optional.of(leftCurrent),
+                            Alignment.LEFT, FillColor.WHITE
+                        )
                     ), "right", folderSettings("right-photos", Alignment.RIGHT)
                 )
             )
@@ -160,9 +164,11 @@ class ComposingWallpaperChangerTest {
 
         assertEquals(List.of("save", "set left:random.png@1920x1080-LEFT-WHITE"), events);
         assertEquals(
-            new MonitorSettings(
-                Optional.of(Path.of("photos")), Optional.of(Path.of("photos", "random.png")),
-                Alignment.LEFT, FillColor.WHITE
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE, new AreaSettings(
+                    Optional.of(Path.of("photos")), Optional.of(Path.of("photos", "random.png")),
+                    Alignment.LEFT, FillColor.WHITE
+                )
             ),
             saved.getLast().get("left")
         );
@@ -207,8 +213,10 @@ class ComposingWallpaperChangerTest {
     }
 
     private static MonitorSettings folderSettings(String folder, Alignment alignment) {
-        return new MonitorSettings(
-            Optional.of(Path.of(folder)), Optional.empty(), alignment, FillColor.WHITE
+        return MonitorSettings.DEFAULT.with(
+            Area.WHOLE, new AreaSettings(
+                Optional.of(Path.of(folder)), Optional.empty(), alignment, FillColor.WHITE
+            )
         );
     }
 

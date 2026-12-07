@@ -11,6 +11,8 @@ import com.sosuisha.domain.exception.ImageComposeException;
 import com.sosuisha.domain.exception.UnrecoverableException;
 import com.sosuisha.domain.exception.WallpaperException;
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.domain.model.MonitorSettings;
@@ -74,8 +76,8 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
                 pick -> new WallpaperChange(
                     pick.monitor().id(), pick.image(),
                     change(
-                        pick.monitor(), pick.image(), pick.settings().alignment(),
-                        pick.settings().fillColor()
+                        pick.monitor(), pick.image(), pick.settings().whole().alignment(),
+                        pick.settings().whole().fillColor()
                     )
                 )
             )
@@ -94,8 +96,8 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
             .flatMap(
                 monitor -> Optional.ofNullable(settings.get(monitor.id()))
                     .flatMap(
-                        setting -> setting.folder()
-                            .flatMap(folder -> imagePicker.pick(folder, setting.image()))
+                        setting -> setting.whole().folder()
+                            .flatMap(folder -> imagePicker.pick(folder, setting.whole().image()))
                             .map(image -> new Pick(monitor, image, setting))
                     )
                     .stream()
@@ -109,9 +111,11 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
         for (var pick : picks) {
             var setting = pick.settings();
             updated.put(
-                pick.monitor().id(), new MonitorSettings(
-                    setting.folder(), Optional.of(pick.image()), setting.alignment(),
-                    setting.fillColor()
+                pick.monitor().id(), setting.with(
+                    Area.WHOLE, new AreaSettings(
+                        setting.whole().folder(), Optional.of(pick.image()),
+                        setting.whole().alignment(), setting.whole().fillColor()
+                    )
                 )
             );
         }

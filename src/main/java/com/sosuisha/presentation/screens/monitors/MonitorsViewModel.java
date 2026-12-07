@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.ImageFiles;
 import com.sosuisha.domain.model.Monitor;
@@ -288,7 +290,8 @@ public class MonitorsViewModel {
     private void restoreSettings(Map<String, MonitorSettings> saved) {
         restoring = true;
         try {
-            saved.forEach((monitorId, settings) -> {
+            saved.forEach((monitorId, monitorSettings) -> {
+                var settings = monitorSettings.whole();
                 folder(monitorId).set(settings.folder());
                 sourceImage(monitorId).set(settings.image());
                 alignment(monitorId).set(settings.alignment());
@@ -308,10 +311,11 @@ public class MonitorsViewModel {
         var settings = new HashMap<String, MonitorSettings>();
         for (var id : ids) {
             settings.put(
-                id, new MonitorSettings(
-                    folder(id).get(), sourceImage(id).get(),
-                    alignment(id).get(),
-                    fillColor(id).get()
+                id, MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        folder(id).get(), sourceImage(id).get(), alignment(id).get(),
+                        fillColor(id).get()
+                    )
                 )
             );
         }

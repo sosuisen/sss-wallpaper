@@ -12,6 +12,8 @@ import java.util.Properties;
 
 import com.sosuisha.domain.exception.RepositoryException;
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.repository.MonitorSettingsRepository;
@@ -64,7 +66,8 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
     public void save(Map<String, MonitorSettings> settings) throws RepositoryException {
         Objects.requireNonNull(settings, "settings must not be null");
         var properties = new Properties();
-        settings.forEach((monitorId, monitor) -> {
+        settings.forEach((monitorId, monitorSettings) -> {
+            var monitor = monitorSettings.whole();
             monitor.folder()
                 .ifPresent(f -> properties.setProperty(monitorId + FOLDER, f.toString()));
             monitor.image().ifPresent(i -> properties.setProperty(monitorId + IMAGE, i.toString()));
@@ -85,14 +88,16 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
     private MonitorSettings toSettings(Properties properties, String monitorId) {
         var alignmentName = properties.getProperty(monitorId + ALIGNMENT);
         try {
-            return new MonitorSettings(
-                Optional.ofNullable(properties.getProperty(monitorId + FOLDER)).map(Path::of),
-                Optional.ofNullable(properties.getProperty(monitorId + IMAGE)).map(Path::of),
-                Alignment.valueOf(alignmentName),
-                // Files saved before the fill color was added have no fill color.
-                Optional.ofNullable(properties.getProperty(monitorId + FILL_COLOR))
-                    .map(FillColor::valueOf)
-                    .orElse(FillColor.WHITE)
+            return MonitorSettings.DEFAULT.with(
+                Area.WHOLE, new AreaSettings(
+                    Optional.ofNullable(properties.getProperty(monitorId + FOLDER)).map(Path::of),
+                    Optional.ofNullable(properties.getProperty(monitorId + IMAGE)).map(Path::of),
+                    Alignment.valueOf(alignmentName),
+                    // Files saved before the fill color was added have no fill color.
+                    Optional.ofNullable(properties.getProperty(monitorId + FILL_COLOR))
+                        .map(FillColor::valueOf)
+                        .orElse(FillColor.WHITE)
+                )
             );
         } catch (IllegalArgumentException e) {
             // An unknown enum name or a path that is not valid on this PC.

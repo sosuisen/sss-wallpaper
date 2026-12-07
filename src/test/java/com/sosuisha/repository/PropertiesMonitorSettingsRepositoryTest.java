@@ -16,6 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import com.sosuisha.domain.exception.RepositoryException;
 import com.sosuisha.domain.model.Alignment;
 import com.sosuisha.domain.model.FillColor;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.MonitorSettings;
 
 class PropertiesMonitorSettingsRepositoryTest {
@@ -30,12 +32,19 @@ class PropertiesMonitorSettingsRepositoryTest {
         // Real monitor ids are device paths with backslashes, '#' and '{'.
         var settings = Map.of(
             "\\\\?\\DISPLAY#GSM5B09#4&1d2c3b4&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}",
-            new MonitorSettings(
-                Optional.of(tempDir.resolve("写真")), Optional.of(tempDir.resolve("写真/cat.jpg")),
-                Alignment.RIGHT, FillColor.WHITE
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE, new AreaSettings(
+                    Optional.of(tempDir.resolve("写真")), Optional.of(tempDir.resolve("写真/cat.jpg")),
+                    Alignment.RIGHT, FillColor.WHITE
+                )
             ),
             "second",
-            new MonitorSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE)
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE,
+                new AreaSettings(
+                    Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE
+                )
+            )
         );
 
         repository.save(settings);
@@ -59,7 +68,12 @@ class PropertiesMonitorSettingsRepositoryTest {
             new PropertiesMonitorSettingsRepository(tempDir.resolve("settings.properties"));
         var settings = Map.of(
             "first",
-            new MonitorSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.BLACK)
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE,
+                new AreaSettings(
+                    Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.BLACK
+                )
+            )
         );
 
         repository.save(settings);
@@ -76,8 +90,10 @@ class PropertiesMonitorSettingsRepositoryTest {
 
         assertEquals(
             Map.of(
-                "first", new MonitorSettings(
-                    Optional.empty(), Optional.empty(), Alignment.RIGHT, FillColor.WHITE
+                "first", MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        Optional.empty(), Optional.empty(), Alignment.RIGHT, FillColor.WHITE
+                    )
                 )
             ),
             repository.load()
@@ -93,7 +109,12 @@ class PropertiesMonitorSettingsRepositoryTest {
         );
         var settings = Map.of(
             "first",
-            new MonitorSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE)
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE,
+                new AreaSettings(
+                    Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE
+                )
+            )
         );
 
         assertThrows(RepositoryException.class, () -> repository.save(settings));

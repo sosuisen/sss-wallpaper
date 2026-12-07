@@ -23,6 +23,8 @@ import com.sosuisha.domain.exception.RepositoryException;
 import com.sosuisha.domain.model.Alignment;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.model.WallpaperChange;
 import com.sosuisha.domain.repository.MonitorSettingsRepository;
@@ -313,7 +315,7 @@ class MonitorsViewModelTest {
         assertEquals("photo.png", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
         assertEquals(
             Optional.empty(),
-            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).folder()
+            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().folder()
         );
     }
 
@@ -362,7 +364,7 @@ class MonitorsViewModelTest {
         assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
         assertEquals(
             Optional.of(folder),
-            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).folder()
+            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().folder()
         );
     }
 
@@ -564,9 +566,11 @@ class MonitorsViewModelTest {
         var wallpapers = new ArrayList<String>();
         var repository = loadingRepository(
             Map.of(
-                "left", new MonitorSettings(
-                    Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT,
-                    FillColor.WHITE
+                "left", MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT,
+                        FillColor.WHITE
+                    )
                 )
             )
         );
@@ -598,9 +602,11 @@ class MonitorsViewModelTest {
         var wallpapers = new ArrayList<String>();
         var repository = loadingRepository(
             Map.of(
-                "left", new MonitorSettings(
-                    Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT,
-                    FillColor.WHITE
+                "left", MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT,
+                        FillColor.WHITE
+                    )
                 )
             )
         );
@@ -627,8 +633,11 @@ class MonitorsViewModelTest {
         viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("photo.png")));
 
         assertEquals(
-            new MonitorSettings(
-                Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT, FillColor.WHITE
+            MonitorSettings.DEFAULT.with(
+                Area.WHOLE, new AreaSettings(
+                    Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.LEFT,
+                    FillColor.WHITE
+                )
             ),
             saved.getLast().get("left")
         );
@@ -647,7 +656,7 @@ class MonitorsViewModelTest {
 
         assertEquals(
             Alignment.RIGHT,
-            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).alignment()
+            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().alignment()
         );
     }
 
@@ -664,7 +673,7 @@ class MonitorsViewModelTest {
 
         assertEquals(
             FillColor.BLACK,
-            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).fillColor()
+            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().fillColor()
         );
     }
 
@@ -680,9 +689,11 @@ class MonitorsViewModelTest {
         var repository = loadingRepository(
             Map.of(
                 "left",
-                new MonitorSettings(
-                    Optional.of(Path.of("photos")), Optional.empty(), Alignment.LEFT,
-                    FillColor.WHITE
+                MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        Optional.of(Path.of("photos")), Optional.empty(), Alignment.LEFT,
+                        FillColor.WHITE
+                    )
                 )
             )
         );
@@ -705,9 +716,11 @@ class MonitorsViewModelTest {
             @Override
             public Map<String, MonitorSettings> load() {
                 return Map.of(
-                    "left", new MonitorSettings(
-                        Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.RIGHT,
-                        FillColor.WHITE
+                    "left", MonitorSettings.DEFAULT.with(
+                        Area.WHOLE, new AreaSettings(
+                            Optional.empty(), Optional.of(Path.of("photo.png")), Alignment.RIGHT,
+                            FillColor.WHITE
+                        )
                     )
                 );
             }
@@ -734,8 +747,10 @@ class MonitorsViewModelTest {
     void loading_the_monitors_loads_the_saved_fill_color() {
         var repository = loadingRepository(
             Map.of(
-                "left", new MonitorSettings(
-                    Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.BLACK
+                "left", MonitorSettings.DEFAULT.with(
+                    Area.WHOLE, new AreaSettings(
+                        Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.BLACK
+                    )
                 )
             )
         );
@@ -816,7 +831,7 @@ class MonitorsViewModelTest {
 
         assertEquals(
             Optional.of(Path.of("photos", "random.png")),
-            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).image()
+            saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().image()
         );
     }
 
@@ -848,8 +863,10 @@ class MonitorsViewModelTest {
     }
 
     private static MonitorSettings folderSettings(String folder) {
-        return new MonitorSettings(
-            Optional.of(Path.of(folder)), Optional.empty(), Alignment.LEFT, FillColor.WHITE
+        return MonitorSettings.DEFAULT.with(
+            Area.WHOLE, new AreaSettings(
+                Optional.of(Path.of(folder)), Optional.empty(), Alignment.LEFT, FillColor.WHITE
+            )
         );
     }
 

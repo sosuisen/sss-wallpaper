@@ -20,6 +20,8 @@ import org.testfx.framework.junit5.Start;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.domain.model.Alignment;
 import com.sosuisha.domain.model.FillColor;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.repository.NullMonitorSettingsRepository;
 import com.sosuisha.domain.service.ImagePicker;
@@ -70,9 +72,12 @@ class MonitorsViewTest {
             @Override
             public Map<String, MonitorSettings> load() {
                 return Map.of(
-                    "left", new MonitorSettings(
-                        Optional.of(Path.of("pictures", "cats")), Optional.empty(), Alignment.LEFT,
-                        FillColor.WHITE
+                    "left", MonitorSettings.DEFAULT.with(
+                        Area.WHOLE, new AreaSettings(
+                            Optional.of(Path.of("pictures", "cats")), Optional.empty(),
+                            Alignment.LEFT,
+                            FillColor.WHITE
+                        )
                     )
                 );
             }
