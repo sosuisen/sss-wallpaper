@@ -160,4 +160,15 @@ class PropertiesMonitorSettingsRepositoryTest {
 
         assertThrows(RepositoryException.class, repository::load);
     }
+
+    @Test
+    @DisplayName("分割の有無がtrueでもfalseでもない設定ファイルを読み込むと、RepositoryExceptionを投げる")
+    void loading_a_settings_file_with_a_broken_split_value_throws_repository_exception()
+        throws IOException {
+        var file = tempDir.resolve("settings.properties");
+        Files.writeString(file, "first.alignment=LEFT\nfirst.split=yes\n");
+        var repository = new PropertiesMonitorSettingsRepository(file);
+
+        assertThrows(RepositoryException.class, repository::load);
+    }
 }

@@ -255,18 +255,19 @@ class FitImageComposerTest {
     @DisplayName("画像のない範囲は、その範囲の埋める色で埋まる")
     void an_area_without_an_image_is_filled_with_its_fill_color() throws IOException {
         var composer = new FitImageComposer(tempDir.resolve("out"));
+        // White, because a canvas that nothing is drawn on is black.
         var empty =
-            new AreaSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.BLACK);
+            new AreaSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE);
         var right = new AreaSettings(
             Optional.empty(), Optional.of(writePng("right.png", Color.RED, 100, 100)),
-            Alignment.LEFT, FillColor.WHITE
+            Alignment.LEFT, FillColor.BLACK
         );
 
         var image =
             ImageIO.read(composer.compose(WIDE_MONITOR, List.of(empty, right)).toFile());
 
-        assertEquals(BLACK, image.getRGB(0, 50));
-        assertEquals(BLACK, image.getRGB(99, 50));
+        assertEquals(WHITE, image.getRGB(0, 50));
+        assertEquals(WHITE, image.getRGB(99, 50));
         assertEquals(RED, image.getRGB(100, 50));
     }
 
