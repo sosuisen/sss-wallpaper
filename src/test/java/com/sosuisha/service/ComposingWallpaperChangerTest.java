@@ -218,6 +218,106 @@ class ComposingWallpaperChangerTest {
         assertEquals(List.of(), events);
     }
 
+    @Test
+    @DisplayName("分割したモニターでは、左右の画像を並べて合成した壁紙が設定され、その画像が返る")
+    void a_split_monitor_gets_a_wallpaper_composed_from_the_left_and_right_images() {
+        var events = new ArrayList<String>();
+        var changer = new ComposingWallpaperChanger(
+            recordingService(events), NAMING_COMPOSER, PICK_RANDOM_PNG,
+            new NullMonitorSettingsRepository()
+        );
+        var settings = MonitorSettings.DEFAULT.withSplit(true)
+            .with(Area.LEFT, image("a.png", Alignment.LEFT, FillColor.WHITE))
+            .with(Area.RIGHT, image("b.png", Alignment.RIGHT, FillColor.BLACK));
+
+        var wallpaper = changer.change(LEFT_MONITOR, settings);
+
+        var expected = Path.of("a.png@1920x1080-LEFT-WHITE+b.png@1920x1080-RIGHT-BLACK");
+        assertEquals(Optional.of(expected), wallpaper);
+        assertEquals(List.of("set left:" + expected), events);
+    }
+
+    @Test
+    @DisplayName("使う範囲のどれにも画像がないとき、壁紙は変わらず、空が返る")
+    void the_wallpaper_does_not_change_when_no_active_area_has_an_image() {
+        var events = new ArrayList<String>();
+        var changer = new ComposingWallpaperChanger(
+            recordingService(events), NAMING_COMPOSER, PICK_RANDOM_PNG,
+            new NullMonitorSettingsRepository()
+        );
+        // Only the whole area, which a split monitor does not use, has an image.
+        var settings = MonitorSettings.DEFAULT
+            .with(Area.WHOLE, image("a.png", Alignment.LEFT, FillColor.WHITE))
+            .withSplit(true);
+
+        var wallpaper = changer.change(LEFT_MONITOR, settings);
+
+        assertEquals(Optional.empty(), wallpaper);
+        assertEquals(List.of(), events);
+    }
+
+    @Test
+    @DisplayName("ランダム変更では、分割したモニターの左右それぞれのフォルダから選び、元の画像として返る")
+    void randomizing_a_split_monitor_picks_from_the_folders_of_both_halves() {
+        var changer = new ComposingWallpaperChanger(
+            recordingService(new ArrayList<>(), LEFT_MONITOR), NAMING_COMPOSER, PICK_RANDOM_PNG,
+            recordingRepository(
+                new ArrayList<>(), Map.of(
+                    "left", MonitorSettings.DEFAULT.withSplit(true)
+                        .with(Area.LEFT, folder("left-photos"))
+                        .with(Area.RIGHT, folder("right-photos"))
+                )
+            )
+        );
+
+        var change = changer.randomizeAll().getFirst();
+
+        assertEquals(
+            Optional.of(Path.of("left-photos", "random.png")),
+            change.settings().left().image()
+        );
+        assertEquals(
+            Optional.of(Path.of("right-photos", "random.png")),
+            change.settings().right().image()
+        );
+    }
+
+    @Test
+    @DisplayName("ランダム変更では、フォルダのない半分の画像は変わらない")
+    void randomizing_keeps_the_image_of_a_half_without_a_folder() {
+        var events = new ArrayList<String>();
+        var changer = new ComposingWallpaperChanger(
+            recordingService(events, LEFT_MONITOR), NAMING_COMPOSER, PICK_RANDOM_PNG,
+            recordingRepository(
+                events, Map.of(
+                    "left", MonitorSettings.DEFAULT.withSplit(true)
+                        .with(Area.LEFT, folder("photos"))
+                        .with(Area.RIGHT, image("fixed.png", Alignment.LEFT, FillColor.WHITE))
+                )
+            )
+        );
+
+        changer.randomizeAll();
+
+        assertEquals(
+            List.of(
+                "save",
+                "set left:random.png@1920x1080-LEFT-WHITE+fixed.png@1920x1080-LEFT-WHITE"
+            ),
+            events
+        );
+    }
+
+    private static AreaSettings folder(String folder) {
+        return new AreaSettings(
+            Optional.of(Path.of(folder)), Optional.empty(), Alignment.LEFT, FillColor.WHITE
+        );
+    }
+
+    private static AreaSettings image(String image, Alignment alignment, FillColor fillColor) {
+        return new AreaSettings(Optional.empty(), Optional.of(Path.of(image)), alignment, fillColor);
+    }
+
     private static MonitorSettings folderSettings(String folder, Alignment alignment) {
         return MonitorSettings.DEFAULT.with(
             Area.WHOLE, new AreaSettings(
