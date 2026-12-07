@@ -874,6 +874,181 @@ class MonitorsViewModelTest {
         assertEquals("cat.png", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
     }
 
+    @Test
+    @DisplayName("分割の既定は、分割しないである")
+    void a_monitor_is_not_split_by_default() {
+        var viewModel = viewModelWith(LEFT_MONITOR);
+
+        assertFalse(viewModel.splitProperty(LEFT_MONITOR).get());
+    }
+
+    @Test
+    @DisplayName("分割すると、その分割が保存され、左右の元の画像を並べた壁紙が作り直される")
+    void splitting_saves_the_split_and_remakes_the_wallpaper_from_the_images_of_both_halves() {
+        var saved = new ArrayList<Map<String, MonitorSettings>>();
+        var viewModel = viewModel(
+            new NullWallpaperService(), NAMING_COMPOSER, NO_IMAGE_PICKER, savingRepository(saved),
+            new NullFolderOpener()
+        );
+        viewModel.dropFiles(LEFT_MONITOR, Area.LEFT, List.of(Path.of("a.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.RIGHT, List.of(Path.of("b.png")));
+
+        viewModel.splitProperty(LEFT_MONITOR).set(true);
+
+        assertEquals(
+            Optional.of(Path.of("a.png@1920x1080-LEFT-WHITE+b.png@1920x1080-LEFT-WHITE")),
+            viewModel.wallpaperProperty(LEFT_MONITOR).get()
+        );
+        assertTrue(saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).split());
+    }
+
+    @Test
+    @DisplayName("分割を戻すと、全体の元の画像で壁紙が作り直される")
+    void unsplitting_remakes_the_wallpaper_from_the_image_of_the_whole_monitor() {
+        var viewModel = viewModelWith(LEFT_MONITOR);
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("whole.png")));
+        viewModel.splitProperty(LEFT_MONITOR).set(true);
+        viewModel.dropFiles(LEFT_MONITOR, Area.LEFT, List.of(Path.of("a.png")));
+
+        viewModel.splitProperty(LEFT_MONITOR).set(false);
+
+        assertEquals(
+            Optional.of(Path.of("whole.png@1920x1080-LEFT-WHITE")),
+            viewModel.wallpaperProperty(LEFT_MONITOR).get()
+        );
+    }
+
+    @Test
+    @DisplayName("分割したモニターの左右に画像をドロップすると、それぞれの元の画像になり、並べた壁紙が設定される")
+    void dropping_images_on_both_halves_sets_their_sources_and_a_wallpaper_of_both() {
+        var viewModel = viewModelWith(LEFT_MONITOR);
+        viewModel.splitProperty(LEFT_MONITOR).set(true);
+        viewModel.dropFiles(LEFT_MONITOR, Area.RIGHT, List.of(Path.of("b.png")));
+
+        viewModel.dropFiles(LEFT_MONITOR, Area.LEFT, List.of(Path.of("a.png")));
+
+        assertEquals(
+            Optional.of(Path.of("a.png@1920x1080-LEFT-WHITE+b.png@1920x1080-LEFT-WHITE")),
+            viewModel.wallpaperProperty(LEFT_MONITOR).get()
+        );
+        assertEquals("a.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.LEFT).getValue());
+        assertEquals("b.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.RIGHT).getValue());
+        assertEquals("", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
+    }
+
+    @Test
+    @DisplayName("左半分にフォルダをドロップすると、左半分だけの場所として開ける")
+    void a_folder_dropped_on_the_left_half_is_the_location_of_the_left_half_only()
+        throws IOException {
+        var folder = Files.createDirectory(tempDir.resolve("photos"));
+        var opened = new ArrayList<Path>();
+        var viewModel = viewModel(
+            new NullWallpaperService(), NAMING_COMPOSER, PICK_RANDOM_PNG,
+            new NullMonitorSettingsRepository(), opened::add
+        );
+        viewModel.splitProperty(LEFT_MONITOR).set(true);
+
+        viewModel.dropFiles(LEFT_MONITOR, Area.LEFT, List.of(folder));
+        viewModel.openLocation(LEFT_MONITOR, Area.LEFT);
+
+        assertEquals(List.of(folder), opened);
+        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR, Area.LEFT).getValue());
+        assertFalse(viewModel.canOpenLocationProperty(LEFT_MONITOR, Area.RIGHT).get());
+    }
+
+    @Test
+    @DisplayName("分割したモニターの右半分の寄せ方と埋める色を変えると、右の画像だけがその設定で作り直される")
+    void changing_the_settings_of_the_right_half_remakes_only_the_right_image_with_them() {
+        var viewModel = viewModelWith(LEFT_MONITOR);
+        viewModel.splitProperty(LEFT_MONITOR).set(true);
+        viewModel.dropFiles(LEFT_MONITOR, Area.LEFT, List.of(Path.of("a.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.RIGHT, List.of(Path.of("b.png")));
+
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.RIGHT).set(Alignment.RIGHT);
+        viewModel.fillColorProperty(LEFT_MONITOR, Area.RIGHT).set(FillColor.BLACK);
+
+        assertEquals(
+            Optional.of(Path.of("a.png@1920x1080-LEFT-WHITE+b.png@1920x1080-RIGHT-BLACK")),
+            viewModel.wallpaperProperty(LEFT_MONITOR).get()
+        );
+    }
+
+    @Test
+    @DisplayName("使っていない範囲の寄せ方を変えても、壁紙は作り直されない")
+    void changing_the_alignment_of_an_unused_area_does_not_remake_the_wallpaper() {
+        var wallpapers = new ArrayList<String>();
+        var viewModel = viewModel(
+            recordingService(wallpapers), NAMING_COMPOSER, NO_IMAGE_PICKER,
+            new NullMonitorSettingsRepository(), new NullFolderOpener()
+        );
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("whole.png")));
+
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.LEFT).set(Alignment.RIGHT);
+
+        assertEquals(List.of("left:whole.png@1920x1080-LEFT-WHITE"), wallpapers);
+    }
+
+    @Test
+    @DisplayName("モニター一覧を読み込むと、保存された分割の有無と左右の設定が読み込まれ、壁紙は変わらない")
+    void loading_the_monitors_loads_the_saved_split_and_halves_without_changing_the_wallpaper() {
+        var wallpapers = new ArrayList<String>();
+        var saved = Map.of(
+            "left", MonitorSettings.DEFAULT.withSplit(true)
+                .with(
+                    Area.LEFT, new AreaSettings(
+                        Optional.of(Path.of("photos")), Optional.empty(), Alignment.LEFT,
+                        FillColor.WHITE
+                    )
+                )
+                .with(
+                    Area.RIGHT, new AreaSettings(
+                        Optional.empty(), Optional.of(Path.of("b.png")), Alignment.RIGHT,
+                        FillColor.BLACK
+                    )
+                )
+        );
+        var viewModel = viewModel(
+            recordingService(wallpapers, LEFT_MONITOR), NAMING_COMPOSER, NO_IMAGE_PICKER,
+            loadingRepository(saved), new NullFolderOpener()
+        );
+
+        viewModel.loadMonitors();
+
+        assertTrue(viewModel.splitProperty(LEFT_MONITOR).get());
+        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR, Area.LEFT).getValue());
+        assertEquals("b.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.RIGHT).getValue());
+        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(LEFT_MONITOR, Area.RIGHT).get());
+        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(LEFT_MONITOR, Area.RIGHT).get());
+        assertEquals(List.of(), wallpapers);
+    }
+
+    @Test
+    @DisplayName("分割したモニターをランダム変更すると、左右の元の画像の名前が更新される")
+    void randomizing_a_split_monitor_updates_the_source_names_of_both_halves() {
+        var changer = new NullWallpaperChanger() {
+            @Override
+            public List<WallpaperChange> randomizeAll() {
+                return List.of(
+                    new WallpaperChange(
+                        "left", MonitorSettings.DEFAULT.withSplit(true)
+                            .with(Area.LEFT, AreaSettings.DEFAULT.withImage(Optional.of(Path.of("a.png"))))
+                            .with(Area.RIGHT, AreaSettings.DEFAULT.withImage(Optional.of(Path.of("b.png")))),
+                        Path.of("composed.png")
+                    )
+                );
+            }
+        };
+        var viewModel = new MonitorsViewModel(
+            new NullWallpaperService(), changer, NO_IMAGE_PICKER,
+            new NullMonitorSettingsRepository(), new NullFolderOpener()
+        );
+
+        viewModel.randomizeAll();
+
+        assertEquals("a.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.LEFT).getValue());
+        assertEquals("b.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.RIGHT).getValue());
+    }
+
     private static MonitorSettings folderSettings(String folder) {
         return MonitorSettings.DEFAULT.with(
             Area.WHOLE, new AreaSettings(
