@@ -53,6 +53,34 @@ class PropertiesMonitorSettingsRepositoryTest {
     }
 
     @Test
+    @DisplayName("保存した分割の有無と、全体・左・右の設定は、読み込むと同じ内容で戻る")
+    void the_saved_split_and_the_settings_of_all_areas_are_loaded_back_with_the_same_content() {
+        var repository =
+            new PropertiesMonitorSettingsRepository(tempDir.resolve("settings.properties"));
+        var settings = Map.of(
+            "first", new MonitorSettings(
+                true,
+                new AreaSettings(
+                    Optional.empty(), Optional.of(tempDir.resolve("whole.png")), Alignment.LEFT,
+                    FillColor.WHITE
+                ),
+                new AreaSettings(
+                    Optional.of(tempDir.resolve("left")), Optional.of(tempDir.resolve("left/a.png")),
+                    Alignment.RIGHT, FillColor.BLACK
+                ),
+                new AreaSettings(
+                    Optional.of(tempDir.resolve("right")), Optional.empty(), Alignment.LEFT,
+                    FillColor.BLACK
+                )
+            )
+        );
+
+        repository.save(settings);
+
+        assertEquals(settings, repository.load());
+    }
+
+    @Test
     @DisplayName("設定ファイルがないとき、モニターごとの設定は空である")
     void the_settings_of_the_monitors_are_empty_when_the_settings_file_does_not_exist() {
         var repository =
@@ -82,8 +110,9 @@ class PropertiesMonitorSettingsRepositoryTest {
     }
 
     @Test
-    @DisplayName("埋める色が保存されていない設定ファイルでは、埋める色は白である")
-    void the_fill_color_is_white_in_a_settings_file_without_it() throws IOException {
+    @DisplayName("埋める色と分割の有無が保存されていない古い設定ファイルでは、埋める色は白で、分割しない")
+    void an_old_settings_file_without_the_fill_color_and_the_split_gives_white_and_no_split()
+        throws IOException {
         var file = tempDir.resolve("settings.properties");
         Files.writeString(file, "first.alignment=RIGHT\n");
         var repository = new PropertiesMonitorSettingsRepository(file);
