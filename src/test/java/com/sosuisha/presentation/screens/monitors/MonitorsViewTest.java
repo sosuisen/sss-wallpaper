@@ -34,6 +34,7 @@ import atlantafx.base.theme.PrimerLight;
 
 import javafx.application.Application;
 import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HeaderBar;
@@ -226,6 +227,56 @@ class MonitorsViewTest {
     }
 
     @Test
+    @DisplayName("枠の真下の「Split」をチェックすると、そのモニターが分割される")
+    void checking_split_below_a_frame_splits_the_monitor(FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var frame = robot.from(firstColumn).lookup("#frame").queryAs(Region.class);
+        var split = robot.from(firstColumn).lookup("#split").queryAs(CheckBox.class);
+
+        robot.interact(() -> split.setSelected(true));
+
+        var firstMonitor = viewModel.getMonitors().getFirst();
+        assertTrue(viewModel.splitProperty(firstMonitor).get());
+        var frameBounds = frame.localToScene(frame.getBoundsInLocal());
+        var splitBounds = split.localToScene(split.getBoundsInLocal());
+        assertTrue(splitBounds.getMinY() >= frameBounds.getMaxY());
+    }
+
+    @Test
+    @DisplayName("分割すると、枠の左右に「場所を開く」、寄せ方、埋める色が出て、右の寄せ方は右半分の寄せ方になる")
+    void splitting_shows_the_controls_on_both_halves_and_the_right_ones_set_the_right_half(
+        FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var firstMonitor = viewModel.getMonitors().getFirst();
+
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(true));
+
+        assertEquals(2, robot.from(firstColumn).lookup("#openLocation").queryAll().size());
+        assertEquals(2, robot.from(firstColumn).lookup("#fillColor").queryAll().size());
+        ComboBox<Alignment> rightAlignment =
+            robot.from(area(robot, firstColumn, Area.RIGHT)).lookup("#alignment").queryComboBox();
+        robot.interact(() -> rightAlignment.setValue(Alignment.RIGHT));
+        assertEquals(
+            Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor, Area.RIGHT).get()
+        );
+    }
+
+    @Test
+    @DisplayName("分割を戻すと、枠には操作が1組だけ出る")
+    void unsplitting_shows_only_one_set_of_controls(FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var firstMonitor = viewModel.getMonitors().getFirst();
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(true));
+
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(false));
+
+        assertEquals(1, robot.from(firstColumn).lookup("#alignment").queryAll().size());
+    }
+
+    @Test
     @DisplayName("枠の埋める色を黒に切り替えると、そのモニターの埋める色が黒になる")
     void switching_the_fill_color_of_a_frame_to_black_sets_the_fill_color_of_the_monitor_to_black(
         FxRobot robot) {
@@ -237,5 +288,12 @@ class MonitorsViewTest {
 
         var firstMonitor = viewModel.getMonitors().getFirst();
         assertEquals(FillColor.BLACK, viewModel.fillColorProperty(firstMonitor, Area.WHOLE).get());
+    }
+
+    private static Node area(FxRobot robot, Node column, Area area) {
+        return robot.from(column).lookup("#area").queryAll().stream()
+            .filter(node -> node.getUserData() == area)
+            .findFirst()
+            .orElseThrow();
     }
 }
