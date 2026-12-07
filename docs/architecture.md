@@ -15,7 +15,15 @@ sss-wallpaperは、Windowsのモニターごとに別の壁紙を設定するJav
 
 | 画面 | クラス | 内容 |
 |---|---|---|
-| モニターの一覧 | `MonitorsView` | モニターごとの枠を、実際の並びと大きさの比率で横に並べる。枠には現在の壁紙のサムネイル、フォルダ名か画像名、「Open location」ボタン、寄せ方と埋める色のComboBoxがある。上に「Randomize all」ボタンがある |
+| モニターの一覧 | `MonitorsView` | モニターごとの枠を、実際の並びと大きさの比率で横に並べる。枠には現在の壁紙のサムネイル、フォルダ名か画像名、「Open location」ボタン、寄せ方と埋める色のComboBoxがある。枠の真下に「Split」のCheckBoxがある。分割すると、枠の左右にそれぞれ名前とボタンとComboBoxが出る。上に「Randomize all」ボタンがある |
+
+## 範囲と分割
+
+モニターは、画面全体に1枚の画像を出すか、左右に分けて2枚の画像を並べます。左右に分けることを「分割」と呼びます。
+
+画像を出す場所を「範囲」（`Area`）と呼びます。範囲は、全体（`WHOLE`）、左（`LEFT`）、右（`RIGHT`）の3つです。範囲ごとに、フォルダ、元の画像、寄せ方、埋める色を持ちます。
+
+分割しないモニターは、全体の範囲だけを使います。分割したモニターは、左と右の範囲を使います。使う範囲は`MonitorSettings.activeAreas()`が決めます。使わない範囲の設定も残すので、分割を切り替えると、前のモードの画像に戻ります。
 
 ウィンドウは`StageStyle.EXTENDED`で開きます。OSのタイトルバーは出ません。代わりに、各画面が`HeaderBar`を描き、その左にタイトルを置きます。`View`の`stageStyle()`の既定値が`EXTENDED`なので、新しい画面もこの形になります。
 
@@ -27,7 +35,7 @@ sss-wallpaperは、Windowsのモニターごとに別の壁紙を設定するJav
 
 | パッケージ | 役割 | 主なクラス・インタフェース |
 |---|---|---|
-| `domain.model` | ドメインモデル | `Monitor`（IDと位置と大きさ）、`MonitorSettings`（モニターごとの設定）、`Alignment`（寄せ方）、`FillColor`（埋める色）、`ImageFiles`（画像の拡張子の判定）、`WallpaperChange`（変えた壁紙。モニターのID、元の画像、壁紙） |
+| `domain.model` | ドメインモデル | `Monitor`（IDと位置と大きさ）、`MonitorSettings`（モニターごとの設定。分割の有無と、3つの範囲の設定）、`Area`（範囲）、`AreaSettings`（範囲ごとの設定）、`Alignment`（寄せ方）、`FillColor`（埋める色）、`ImageFiles`（画像の拡張子の判定）、`WallpaperChange`（変えた壁紙。モニターのID、元の画像を入れた設定、壁紙） |
 | `domain.service` | サービスのインタフェース | `WallpaperService`（モニターの列挙、壁紙の設定と取得）、`WallpaperChanger`（壁紙を作って設定する、ランダム変更）、`ImageComposer`（壁紙の画像の合成）、`ImagePicker`（フォルダから1枚を選ぶ）、`FolderOpener`（フォルダをOSのファイルマネージャーで開く） |
 | `domain.repository` | リポジトリのインタフェース | `MonitorSettingsRepository`（設定の読み書き） |
 | `domain.exception` | ドメイン例外 | `UnrecoverableException`と、その子の`WallpaperException`、`ImageComposeException`、`FolderReadException`、`FolderOpenException`、`RepositoryException` |
@@ -71,9 +79,10 @@ COMの呼び出しが失敗すると（HRESULTが負）、`HResult.check`が`Wal
 
 Windowsの「Fit」は、画像を常に中央に置きます。左寄せや右寄せにするために、`FitImageComposer`がモニターと同じ大きさの画像をアプリで合成します。Windowsには、合成した画像を設定します。
 
-- 元の画像を、縦横比を保ってモニターに収まる大きさに縮めます。
-- 寄せ方に従って左か右に置き、縦は中央に置きます。
-- 余白は、白か黒で埋めます。
+- モニターを、使う範囲の数だけ、同じ幅の列に分けます。分割しないモニターは1列、分割したモニターは2列です。
+- 各範囲の元の画像を、縦横比を保ってその列に収まる大きさに縮めます。
+- 範囲の寄せ方に従って列の左か右に置き、縦は中央に置きます。
+- 余白は、範囲の色（白か黒）で埋めます。元の画像のない範囲は、列全体をその色で埋めます。
 - 保存先は`~/.sss-wallpaper/wallpapers/`です。
 - ファイル名は`monitor-<IDのハッシュ>-<時刻>.png`です。合成のたびに名前を変えます。同じモニターの古い画像は、新しい画像を保存する前に消します。別のプロセスが開いていて消せない画像は残し、以降の合成でまた消します。
 
@@ -83,16 +92,19 @@ Windowsの「Fit」は、画像を常に中央に置きます。左寄せや右�
 
 - 場所は`~/.sss-wallpaper/settings.properties`です。システムプロパティ`sss.settings.file`で変えられます。テストはこれで一時フォルダに向けます。
 - 文字コードはUTF-8です。
-- キーは`<モニターID>.<項目>`です。
+- 全体の範囲のキーは`<モニターID>.<項目>`です。左右の範囲のキーは`<モニターID>.left.<項目>`と`<モニターID>.right.<項目>`です。
 
 | キー | 値 |
 |---|---|
-| `<ID>.folder` | 登録したフォルダのパス。ないときはキーがない |
-| `<ID>.image` | 最後に壁紙にした元の画像のパス。ないときはキーがない |
-| `<ID>.alignment` | `LEFT`または`RIGHT` |
-| `<ID>.fill` | `WHITE`または`BLACK` |
+| `<ID>.split` | 分割していれば`true`、していなければ`false` |
+| `<ID>[.left\|.right].folder` | 登録したフォルダのパス。ないときはキーがない |
+| `<ID>[.left\|.right].image` | 最後に壁紙にした元の画像のパス。ないときはキーがない |
+| `<ID>[.left\|.right].alignment` | `LEFT`または`RIGHT` |
+| `<ID>[.left\|.right].fill` | `WHITE`または`BLACK` |
 
-読み込むときは、`.alignment`のキーでモニターを見つけます。
+読み込むときは、全体の範囲の`.alignment`のキーでモニターを見つけます。`.left.alignment`と`.right.alignment`のキーは除きます。
+
+分割の前の版で保存したファイルには、`.split`と左右のキーがありません。そのときは、分割せず、左右は既定の設定にします。
 
 ## 主な処理の流れ
 
@@ -118,42 +130,50 @@ Windowsの「Fit」は、画像を常に中央に置きます。左寄せや右�
 
 ### 画像やフォルダのドロップ
 
-`MonitorsView`は、`FileDrop`を使って、枠でファイルのドロップを受け取ります。落とされたファイルは`MonitorsViewModel.dropFiles`に渡します。
+`MonitorsView`は、`FileDrop`を使って、枠の範囲ごとにファイルのドロップを受け取ります。分割しない枠では枠全体が、分割した枠では左右の半分が、それぞれ受け取ります。落とされたファイルは、範囲と一緒に`MonitorsViewModel.dropFiles`に渡します。
 
-- **フォルダのとき：** そのモニターのフォルダとして登録します。`RandomImagePicker`がフォルダの直下から画像を1枚選びます。設定を保存してから、その画像で壁紙を作ります。画像がなければ、壁紙は変えません。
-- **画像のとき：** フォルダの登録を外します。設定を保存してから、その画像で壁紙を作ります。
+- **フォルダのとき：** その範囲のフォルダとして登録します。`RandomImagePicker`がフォルダの直下から画像を1枚選び、その範囲の元の画像にします。画像がなければ、壁紙は変えません。
+- **画像のとき：** その範囲のフォルダの登録を外し、その画像を範囲の元の画像にします。
+- 範囲が使われていれば、新しい元の画像で壁紙を作ります。壁紙を作れたら、設定を変えて保存します。壁紙を作れないときは、設定を変えません。
 - 複数のファイルが落とされたときは、最初に当てはまった1つだけを使います。
 
-壁紙を作る処理（`WallpaperChanger.change`）は、次の順に進みます。
+壁紙を作る処理（`WallpaperChanger.change`）は、モニターの設定を受け取り、次の順に進みます。
 
-1. `FitImageComposer.compose`で画像を合成します。
-2. `DesktopWallpaperService.setWallpaper`で、Windowsに設定します。
-3. 合成した画像を返します。ViewModelは、自分の現在の壁紙をこの画像に変えます。`MonitorsView`がこれを購読していて、サムネイルを背景で読み込みます。
+1. 使う範囲を取り出します。どの範囲にも元の画像がなければ、何もしません。
+2. `FitImageComposer.compose`で画像を合成します。
+3. `DesktopWallpaperService.setWallpaper`で、Windowsに設定します。
+4. 合成した画像を返します。ViewModelは、自分の現在の壁紙をこの画像に変えます。`MonitorsView`がこれを購読していて、サムネイルを背景で読み込みます。
 
 ### ランダム変更
 
 「Randomize all」ボタンで`MonitorsViewModel.randomizeAll()`を呼びます。ViewModelは`WallpaperChanger.randomizeAll()`に任せます。
 
 1. モニターの一覧と、設定ファイルを読みます。
-2. フォルダを登録した各モニターで、フォルダから画像を1枚選びます。ほかに画像があれば、設定に保存された現在の画像は選びません。
+2. 各モニターの使う範囲のうち、フォルダを登録した範囲で、フォルダから画像を1枚選びます。ほかに画像があれば、その範囲の現在の画像は選びません。フォルダのない範囲の画像は変えません。
 3. 選べたモニターが1つもなければ、何もしません。
 4. 選んだ画像を元の画像として、設定を保存します。
 5. 左のモニターから順に、壁紙を作ります。
-6. モニターごとに、元の画像と壁紙を返します。ViewModelは、この結果で自分の状態を更新します。
+6. モニターごとに、元の画像を入れた設定と壁紙を返します。ViewModelは、この結果で各範囲の元の画像と壁紙を更新します。
 
 ### 場所を開く
 
-枠の「Open location」ボタンで`openLocation()`を呼びます。
+枠の「Open location」ボタンで`openLocation()`を呼びます。ボタンは範囲ごとにあり、その範囲の場所を開きます。
 
-- フォルダを登録したモニターでは、そのフォルダを開きます。
-- フォルダがなく、元の画像があるモニターでは、画像のあるフォルダを開きます。
-- どちらもないモニターでは、ボタンを押せません。
+- フォルダを登録した範囲では、そのフォルダを開きます。
+- フォルダがなく、元の画像がある範囲では、画像のあるフォルダを開きます。
+- どちらもない範囲では、ボタンを押せません。
 
 `ExplorerFolderOpener`が`explorer.exe`を起動して開きます。起動できないときは`FolderOpenException`を投げます。
 
 ### 寄せ方や埋める色の変更
 
-ComboBoxとViewModelのPropertyは、双方向にバインドしています。値が変わると、ViewModelの購読が動きます。設定を保存し、最後に使った元の画像で壁紙を作り直します。
+ComboBoxとViewModelのPropertyは、双方向にバインドしています。値が変わると、ViewModelの購読が動きます。設定を保存し、その範囲が使われていれば、各範囲の元の画像で壁紙を作り直します。
+
+### 分割の切り替え
+
+「Split」のCheckBoxと、ViewModelの`splitProperty`は、双方向にバインドしています。値が変わると、ViewModelの購読が動きます。設定を保存し、新しいモードで使う範囲の元の画像で壁紙を作り直します。
+
+枠は、ViewModelの`activeAreasProperty`を購読しています。分割が変わると、範囲の部品（名前、ボタン、ComboBox）を1組か2組に作り直します。
 
 ## エラーの扱い
 
