@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,9 +44,14 @@ class MonitorsViewModelTest {
 
     // Names the composed file after its inputs, so a test can see what was composed.
     private static final ImageComposer NAMING_COMPOSER =
-        (source, monitor, alignment, fillColor) -> Path.of(
-            source.getFileName() + "@" + monitor.width() + "x" + monitor.height() + "-"
-                + alignment + "-" + fillColor
+        (monitor, areas) -> Path.of(
+            areas.stream()
+                .map(
+                    area -> area.image().map(image -> image.getFileName().toString())
+                        .orElse("none") + "@" + monitor.width() + "x" + monitor.height() + "-"
+                        + area.alignment() + "-" + area.fillColor()
+                )
+                .collect(Collectors.joining("+"))
         );
 
     private static final ImagePicker NO_IMAGE_PICKER = (_, _) -> Optional.empty();
@@ -325,11 +331,11 @@ class MonitorsViewModelTest {
         throws IOException {
         var folder = Files.createDirectory(tempDir.resolve("photos"));
         var saved = new ArrayList<Map<String, MonitorSettings>>();
-        ImageComposer composer = (source, monitor, alignment, fillColor) -> {
-            if (source.endsWith("broken.png")) {
-                throw new ImageComposeException("Cannot read the image: " + source, null);
+        ImageComposer composer = (monitor, areas) -> {
+            if (areas.getFirst().image().orElseThrow().endsWith("broken.png")) {
+                throw new ImageComposeException("Cannot read the image: broken.png", null);
             }
-            return NAMING_COMPOSER.compose(source, monitor, alignment, fillColor);
+            return NAMING_COMPOSER.compose(monitor, areas);
         };
         var viewModel = viewModel(
             new NullWallpaperService(), composer, PICK_RANDOM_PNG, savingRepository(saved),

@@ -60,7 +60,10 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
         Objects.requireNonNull(source, "source must not be null");
         Objects.requireNonNull(alignment, "alignment must not be null");
         Objects.requireNonNull(fillColor, "fillColor must not be null");
-        var composed = imageComposer.compose(source, monitor, alignment, fillColor);
+        var composed = imageComposer.compose(
+            monitor,
+            List.of(new AreaSettings(Optional.empty(), Optional.of(source), alignment, fillColor))
+        );
         wallpaperService.setWallpaper(monitor.id(), composed);
         return composed;
     }

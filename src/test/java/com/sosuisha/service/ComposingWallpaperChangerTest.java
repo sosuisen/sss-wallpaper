@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,9 +33,14 @@ class ComposingWallpaperChangerTest {
 
     // Names the composed file after its inputs, so a test can see what was composed.
     private static final ImageComposer NAMING_COMPOSER =
-        (source, monitor, alignment, fillColor) -> Path.of(
-            source.getFileName() + "@" + monitor.width() + "x" + monitor.height() + "-"
-                + alignment + "-" + fillColor
+        (monitor, areas) -> Path.of(
+            areas.stream()
+                .map(
+                    area -> area.image().map(image -> image.getFileName().toString())
+                        .orElse("none") + "@" + monitor.width() + "x" + monitor.height() + "-"
+                        + area.alignment() + "-" + area.fillColor()
+                )
+                .collect(Collectors.joining("+"))
         );
 
     private static final ImagePicker PICK_RANDOM_PNG =
