@@ -166,7 +166,7 @@ class MonitorsViewTest {
         robot.interact(() -> alignment.setValue(Alignment.RIGHT));
 
         var firstMonitor = viewModel.getMonitors().getFirst();
-        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor).get());
+        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor, Area.WHOLE).get());
     }
 
     @Test
@@ -236,6 +236,6 @@ class MonitorsViewTest {
         robot.interact(() -> fillColor.setValue(FillColor.BLACK));
 
         var firstMonitor = viewModel.getMonitors().getFirst();
-        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(firstMonitor).get());
+        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(firstMonitor, Area.WHOLE).get());
     }
 }

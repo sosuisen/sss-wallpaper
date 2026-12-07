@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.stream.IntStream;
 
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.Area;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.presentation.FileDrop;
@@ -124,7 +125,9 @@ public class MonitorsView implements View {
             LabelBuilder.create()
                 .id("sourceName")
                 .style(LABEL_STYLE)
-                .textPropertyApply(text -> text.bind(viewModel.sourceNameProperty(monitor)))
+                .textPropertyApply(
+                    text -> text.bind(viewModel.sourceNameProperty(monitor, Area.WHOLE))
+                )
                 .alignmentInStackPane(Pos.TOP_CENTER)
                 .build(),
             // Stacked, because a frame of a portrait monitor is too narrow
@@ -136,16 +139,19 @@ public class MonitorsView implements View {
                     .text("Open location")
                     .disablePropertyApply(
                         disable -> disable
-                            .bind(Bindings.not(viewModel.canOpenLocationProperty(monitor)))
+                            .bind(
+                                Bindings.not(viewModel.canOpenLocationProperty(monitor, Area.WHOLE))
+                            )
                     )
-                    .onAction(_ -> viewModel.openLocation(monitor))
+                    .onAction(_ -> viewModel.openLocation(monitor, Area.WHOLE))
                     .build(),
                 ComboBoxBuilder.<Alignment>create()
                     .id("alignment")
                     .addStyleClass(Styles.SMALL)
                     .apply(comboBox -> comboBox.getItems().addAll(Alignment.values()))
                     .valuePropertyApply(
-                        prop -> prop.bindBidirectional(viewModel.alignmentProperty(monitor))
+                        prop -> prop
+                            .bindBidirectional(viewModel.alignmentProperty(monitor, Area.WHOLE))
                     )
                     .build(),
                 ComboBoxBuilder.<FillColor>create()
@@ -153,7 +159,8 @@ public class MonitorsView implements View {
                     .addStyleClass(Styles.SMALL)
                     .apply(comboBox -> comboBox.getItems().addAll(FillColor.values()))
                     .valuePropertyApply(
-                        prop -> prop.bindBidirectional(viewModel.fillColorProperty(monitor))
+                        prop -> prop
+                            .bindBidirectional(viewModel.fillColorProperty(monitor, Area.WHOLE))
                     )
                     .build()
             )
@@ -171,7 +178,10 @@ public class MonitorsView implements View {
             .apply(frame -> frame.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE))
             .style("-fx-border-color: -color-border-default; -fx-border-width: 2;")
             .userData(monitor)
-            .apply(frame -> FileDrop.install(frame, files -> viewModel.dropFiles(monitor, files)))
+            .apply(
+                frame -> FileDrop
+                    .install(frame, files -> viewModel.dropFiles(monitor, Area.WHOLE, files))
+            )
             .build();
     }
 

@@ -186,7 +186,7 @@ class MonitorsViewModelTest {
         var viewModel = viewModelWith(LEFT_MONITOR);
         viewModel.loadMonitors();
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("photo.png")));
 
         assertEquals(
             Optional.of(Path.of("photo.png@1920x1080-LEFT-WHITE")),
@@ -203,9 +203,9 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        assertEquals("cats", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("cats", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
     }
 
     @Test
@@ -217,10 +217,10 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, PICK_RANDOM_PNG,
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
-        var sourceName = viewModel.sourceNameProperty(LEFT_MONITOR);
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        var sourceName = viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE);
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("dir", "photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("dir", "photo.png")));
 
         assertEquals("photo.png", sourceName.getValue());
     }
@@ -234,9 +234,11 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(root));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(root));
 
-        assertEquals(root.toString(), viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals(
+            root.toString(), viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue()
+        );
     }
 
     @Test
@@ -247,7 +249,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        assertEquals("", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
     }
 
     @Test
@@ -284,7 +286,9 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("notes.txt"), Path.of("photo.JPG")));
+        viewModel.dropFiles(
+            LEFT_MONITOR, Area.WHOLE, List.of(Path.of("notes.txt"), Path.of("photo.JPG"))
+        );
 
         assertEquals(List.of("left:photo.JPG@1920x1080-LEFT-WHITE"), wallpapers);
     }
@@ -298,7 +302,8 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("notes.txt"), Path.of("folder")));
+        viewModel
+            .dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("notes.txt"), Path.of("folder")));
 
         assertEquals(List.of(), wallpapers);
     }
@@ -313,12 +318,14 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, PICK_RANDOM_PNG, savingRepository(saved),
             new NullFolderOpener()
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("photo.png")));
 
         // A registered folder wins over the image, so the image name means the folder is gone.
-        assertEquals("photo.png", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals(
+            "photo.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue()
+        );
         assertEquals(
             Optional.empty(),
             saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().folder()
@@ -341,14 +348,14 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), composer, PICK_RANDOM_PNG, savingRepository(saved),
             new NullFolderOpener()
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
         assertThrows(
             ImageComposeException.class,
-            () -> viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("broken.png")))
+            () -> viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("broken.png")))
         );
 
-        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
         assertEquals(1, saved.size());
     }
 
@@ -365,9 +372,9 @@ class MonitorsViewModelTest {
                 new NullFolderOpener()
             );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
         assertEquals(
             Optional.of(folder),
             saved.getLast().getOrDefault("left", MonitorSettings.DEFAULT).whole().folder()
@@ -386,7 +393,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
         assertEquals(List.of("left:picked.jpg@1920x1080-LEFT-WHITE"), wallpapers);
     }
@@ -404,9 +411,9 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, picker,
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
         assertEquals(List.of(Optional.empty(), Optional.empty()), avoided);
     }
@@ -422,9 +429,9 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        assertEquals("empty", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("empty", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
         assertEquals(List.of(), wallpapers);
     }
 
@@ -441,10 +448,11 @@ class MonitorsViewModelTest {
         );
 
         assertThrows(
-            FolderReadException.class, () -> viewModel.dropFiles(LEFT_MONITOR, List.of(folder))
+            FolderReadException.class,
+            () -> viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder))
         );
 
-        assertEquals("", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
     }
 
     @Test
@@ -456,9 +464,9 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, PICK_RANDOM_PNG,
             new NullMonitorSettingsRepository(), opened::add
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        viewModel.openLocation(LEFT_MONITOR);
+        viewModel.openLocation(LEFT_MONITOR, Area.WHOLE);
 
         assertEquals(List.of(folder), opened);
     }
@@ -471,9 +479,9 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, NO_IMAGE_PICKER,
             new NullMonitorSettingsRepository(), opened::add
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("pictures", "photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("pictures", "photo.png")));
 
-        viewModel.openLocation(LEFT_MONITOR);
+        viewModel.openLocation(LEFT_MONITOR, Area.WHOLE);
 
         assertEquals(List.of(Path.of("pictures")), opened);
     }
@@ -487,7 +495,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), opened::add
         );
 
-        viewModel.openLocation(LEFT_MONITOR);
+        viewModel.openLocation(LEFT_MONITOR, Area.WHOLE);
 
         assertEquals(List.of(), opened);
     }
@@ -499,10 +507,10 @@ class MonitorsViewModelTest {
             new NullWallpaperService(), NAMING_COMPOSER, NO_IMAGE_PICKER,
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
-        var canOpen = viewModel.canOpenLocationProperty(LEFT_MONITOR);
+        var canOpen = viewModel.canOpenLocationProperty(LEFT_MONITOR, Area.WHOLE);
         assertFalse(canOpen.getValue());
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("pictures", "photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("pictures", "photo.png")));
 
         assertTrue(canOpen.getValue());
     }
@@ -515,7 +523,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        assertEquals(Alignment.LEFT, viewModel.alignmentProperty(LEFT_MONITOR).get());
+        assertEquals(Alignment.LEFT, viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).get());
     }
 
     @Test
@@ -526,10 +534,10 @@ class MonitorsViewModelTest {
             recordingService(wallpapers), NAMING_COMPOSER, NO_IMAGE_PICKER,
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("first.png")));
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("second.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("first.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("second.png")));
 
-        viewModel.alignmentProperty(LEFT_MONITOR).set(Alignment.RIGHT);
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).set(Alignment.RIGHT);
 
         assertEquals("left:second.png@1920x1080-RIGHT-WHITE", wallpapers.getLast());
     }
@@ -543,7 +551,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        viewModel.alignmentProperty(LEFT_MONITOR).set(Alignment.RIGHT);
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).set(Alignment.RIGHT);
 
         assertEquals(List.of(), wallpapers);
     }
@@ -559,9 +567,9 @@ class MonitorsViewModelTest {
             recordingService(wallpapers), NAMING_COMPOSER, picker,
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
-        viewModel.dropFiles(LEFT_MONITOR, List.of(folder));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(folder));
 
-        viewModel.alignmentProperty(LEFT_MONITOR).set(Alignment.RIGHT);
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).set(Alignment.RIGHT);
 
         assertEquals("left:picked.jpg@1920x1080-RIGHT-WHITE", wallpapers.getLast());
     }
@@ -586,7 +594,7 @@ class MonitorsViewModelTest {
         );
         viewModel.loadMonitors();
 
-        viewModel.alignmentProperty(LEFT_MONITOR).set(Alignment.RIGHT);
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).set(Alignment.RIGHT);
 
         assertEquals(List.of("left:photo.png@1920x1080-RIGHT-WHITE"), wallpapers);
     }
@@ -599,7 +607,7 @@ class MonitorsViewModelTest {
             new NullMonitorSettingsRepository(), new NullFolderOpener()
         );
 
-        assertEquals(FillColor.WHITE, viewModel.fillColorProperty(LEFT_MONITOR).get());
+        assertEquals(FillColor.WHITE, viewModel.fillColorProperty(LEFT_MONITOR, Area.WHOLE).get());
     }
 
     @Test
@@ -622,7 +630,7 @@ class MonitorsViewModelTest {
         );
         viewModel.loadMonitors();
 
-        viewModel.fillColorProperty(LEFT_MONITOR).set(FillColor.BLACK);
+        viewModel.fillColorProperty(LEFT_MONITOR, Area.WHOLE).set(FillColor.BLACK);
 
         assertEquals(List.of("left:photo.png@1920x1080-LEFT-BLACK"), wallpapers);
     }
@@ -636,7 +644,7 @@ class MonitorsViewModelTest {
             new NullFolderOpener()
         );
 
-        viewModel.dropFiles(LEFT_MONITOR, List.of(Path.of("photo.png")));
+        viewModel.dropFiles(LEFT_MONITOR, Area.WHOLE, List.of(Path.of("photo.png")));
 
         assertEquals(
             MonitorSettings.DEFAULT.with(
@@ -658,7 +666,7 @@ class MonitorsViewModelTest {
             new NullFolderOpener()
         );
 
-        viewModel.alignmentProperty(LEFT_MONITOR).set(Alignment.RIGHT);
+        viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).set(Alignment.RIGHT);
 
         assertEquals(
             Alignment.RIGHT,
@@ -675,7 +683,7 @@ class MonitorsViewModelTest {
             new NullFolderOpener()
         );
 
-        viewModel.fillColorProperty(LEFT_MONITOR).set(FillColor.BLACK);
+        viewModel.fillColorProperty(LEFT_MONITOR, Area.WHOLE).set(FillColor.BLACK);
 
         assertEquals(
             FillColor.BLACK,
@@ -710,7 +718,7 @@ class MonitorsViewModelTest {
 
         viewModel.loadMonitors();
 
-        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("photos", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
     }
 
     @Test
@@ -743,7 +751,7 @@ class MonitorsViewModelTest {
 
         viewModel.loadMonitors();
 
-        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(LEFT_MONITOR).get());
+        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(LEFT_MONITOR, Area.WHOLE).get());
         assertEquals(List.of(), wallpapers);
         assertEquals(List.of(), saved);
     }
@@ -767,7 +775,7 @@ class MonitorsViewModelTest {
 
         viewModel.loadMonitors();
 
-        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(LEFT_MONITOR).get());
+        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(LEFT_MONITOR, Area.WHOLE).get());
     }
 
     @Test
@@ -871,7 +879,7 @@ class MonitorsViewModelTest {
             Optional.of(Path.of("composed-cat.png")),
             viewModel.wallpaperProperty(LEFT_MONITOR).get()
         );
-        assertEquals("cat.png", viewModel.sourceNameProperty(LEFT_MONITOR).getValue());
+        assertEquals("cat.png", viewModel.sourceNameProperty(LEFT_MONITOR, Area.WHOLE).getValue());
     }
 
     @Test
@@ -1031,8 +1039,14 @@ class MonitorsViewModelTest {
                 return List.of(
                     new WallpaperChange(
                         "left", MonitorSettings.DEFAULT.withSplit(true)
-                            .with(Area.LEFT, AreaSettings.DEFAULT.withImage(Optional.of(Path.of("a.png"))))
-                            .with(Area.RIGHT, AreaSettings.DEFAULT.withImage(Optional.of(Path.of("b.png")))),
+                            .with(
+                                Area.LEFT,
+                                AreaSettings.DEFAULT.withImage(Optional.of(Path.of("a.png")))
+                            )
+                            .with(
+                                Area.RIGHT,
+                                AreaSettings.DEFAULT.withImage(Optional.of(Path.of("b.png")))
+                            ),
                         Path.of("composed.png")
                     )
                 );
