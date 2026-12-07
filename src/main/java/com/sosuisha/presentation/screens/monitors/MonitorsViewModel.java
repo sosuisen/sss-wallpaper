@@ -10,6 +10,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.ImageFiles;
 import com.sosuisha.domain.model.Monitor;
@@ -21,9 +23,11 @@ import com.sosuisha.domain.service.WallpaperChanger;
 import com.sosuisha.domain.service.WallpaperService;
 
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
@@ -31,7 +35,9 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 /**
- * View model of the monitors screen.
+ * View model of the monitors screen. A monitor shows one image on the whole
+ * screen, or two images side by side when it is split. Each {@link Area} of
+ * a monitor has its own folder, source image, alignment and fill color.
  */
 public class MonitorsViewModel {
     /** Total width of all the frames that the view can show without scrolling. */
@@ -50,16 +56,20 @@ public class MonitorsViewModel {
     // The size of a monitor is needed to remake its wallpaper, so every
     // monitor that this view model has seen is kept by id.
     private final Map<String, Monitor> knownMonitors = new HashMap<>();
-    private final Map<String, ObjectProperty<Alignment>> alignments = new HashMap<>();
-    private final Map<String, ObjectProperty<FillColor>> fillColors = new HashMap<>();
-    private final Map<String, ReadOnlyObjectWrapper<Optional<Path>>> folders = new HashMap<>();
+    private final Map<String, BooleanProperty> splits = new HashMap<>();
+    private final Map<AreaKey, ObjectProperty<Alignment>> alignments = new HashMap<>();
+    private final Map<AreaKey, ObjectProperty<FillColor>> fillColors = new HashMap<>();
+    private final Map<AreaKey, ReadOnlyObjectWrapper<Optional<Path>>> folders = new HashMap<>();
+    private final Map<AreaKey, ObjectProperty<Optional<Path>>> sourceImages = new HashMap<>();
     private final Map<String, ReadOnlyObjectWrapper<Optional<Path>>> wallpapers =
         new HashMap<>();
-    private final Map<String, ObjectProperty<Optional<Path>>> sourceImages = new HashMap<>();
     private double frameScale = MAX_SCALE;
     // While the saved settings are restored, a changed setting must not
     // remake the wallpaper or save the settings that are only half restored.
     private boolean restoring = false;
+
+    private record AreaKey(String monitorId, Area area) {
+    }
 
     /**
      * Creates the view model.
@@ -95,49 +105,83 @@ public class MonitorsViewModel {
     }
 
     /**
-     * Returns the alignment of the wallpaper of a monitor. The default is
-     * {@link Alignment#LEFT}. Changing it saves the settings and remakes the
-     * wallpaper from the source image of the current wallpaper.
+     * Returns whether a monitor is split into the left and right halves. The
+     * default is false. Changing it saves the settings and remakes the
+     * wallpaper from the source images of the areas of the new mode.
+     *
+     * @param monitor monitor of the split
+     * @return split property of the monitor
+     * @throws NullPointerException if monitor is null
+     */
+    public BooleanProperty splitProperty(Monitor monitor) {
+        Objects.requireNonNull(monitor, "monitor must not be null");
+        knownMonitors.put(monitor.id(), monitor);
+        return split(monitor.id());
+    }
+
+    /**
+     * Returns the areas of a monitor that make its wallpaper, from left to
+     * right. It follows the split of the monitor.
+     *
+     * @param monitor monitor of the areas
+     * @return the whole area, or the left and right areas if the monitor is split
+     * @throws NullPointerException if monitor is null
+     */
+    public ObservableValue<List<Area>> activeAreasProperty(Monitor monitor) {
+        Objects.requireNonNull(monitor, "monitor must not be null");
+        return splitProperty(monitor).map(split -> MonitorSettings.activeAreas(split));
+    }
+
+    /**
+     * Returns the alignment of the image in an area of a monitor. The default
+     * is {@link Alignment#LEFT}. Changing it saves the settings, and remakes
+     * the wallpaper if the area is in use.
      *
      * @param monitor monitor of the alignment
-     * @return alignment property of the monitor
-     * @throws NullPointerException if monitor is null
+     * @param area    area of the alignment
+     * @return alignment property of the area
+     * @throws NullPointerException if monitor or area is null
      */
-    public ObjectProperty<Alignment> alignmentProperty(Monitor monitor) {
+    public ObjectProperty<Alignment> alignmentProperty(Monitor monitor, Area area) {
         Objects.requireNonNull(monitor, "monitor must not be null");
+        Objects.requireNonNull(area, "area must not be null");
         knownMonitors.put(monitor.id(), monitor);
-        return alignment(monitor.id());
+        return alignment(new AreaKey(monitor.id(), area));
     }
 
     /**
-     * Returns the color that fills the part of the monitor that the wallpaper
+     * Returns the color that fills the part of an area of a monitor that the
      * image does not cover. The default is {@link FillColor#WHITE}. Changing
-     * it saves the settings and remakes the wallpaper from the source image of
-     * the current wallpaper.
+     * it saves the settings, and remakes the wallpaper if the area is in use.
      *
      * @param monitor monitor of the fill color
-     * @return fill color property of the monitor
-     * @throws NullPointerException if monitor is null
+     * @param area    area of the fill color
+     * @return fill color property of the area
+     * @throws NullPointerException if monitor or area is null
      */
-    public ObjectProperty<FillColor> fillColorProperty(Monitor monitor) {
+    public ObjectProperty<FillColor> fillColorProperty(Monitor monitor, Area area) {
         Objects.requireNonNull(monitor, "monitor must not be null");
+        Objects.requireNonNull(area, "area must not be null");
         knownMonitors.put(monitor.id(), monitor);
-        return fillColor(monitor.id());
+        return fillColor(new AreaKey(monitor.id(), area));
     }
 
     /**
-     * Returns the name that tells where the wallpaper of a monitor comes from.
-     * It is the name of the registered folder. Without a folder, it is the
-     * file name of the source image. It is empty if the monitor has neither.
+     * Returns the name that tells where the image of an area comes from. It is
+     * the name of the registered folder. Without a folder, it is the file name
+     * of the source image. It is empty if the area has neither.
      *
      * @param monitor monitor of the source
-     * @return source name of the monitor
-     * @throws NullPointerException if monitor is null
+     * @param area    area of the source
+     * @return source name of the area
+     * @throws NullPointerException if monitor or area is null
      */
-    public ObservableValue<String> sourceNameProperty(Monitor monitor) {
+    public ObservableValue<String> sourceNameProperty(Monitor monitor, Area area) {
         Objects.requireNonNull(monitor, "monitor must not be null");
-        var folder = folder(monitor.id());
-        var image = sourceImage(monitor.id());
+        Objects.requireNonNull(area, "area must not be null");
+        var key = new AreaKey(monitor.id(), area);
+        var folder = folder(key);
+        var image = sourceImage(key);
         return Bindings.createStringBinding(
             () -> folder.get().or(image::get).map(MonitorsViewModel::fileName).orElse(""),
             folder, image
@@ -145,33 +189,37 @@ public class MonitorsViewModel {
     }
 
     /**
-     * Returns whether the location of the wallpaper source of a monitor can be
-     * opened. It is true when the monitor has a registered folder or a source image.
+     * Returns whether the location of the image source of an area can be
+     * opened. It is true when the area has a registered folder or a source image.
      *
      * @param monitor monitor of the location
+     * @param area    area of the location
      * @return whether the location can be opened
-     * @throws NullPointerException if monitor is null
+     * @throws NullPointerException if monitor or area is null
      */
-    public ObservableBooleanValue canOpenLocationProperty(Monitor monitor) {
+    public ObservableBooleanValue canOpenLocationProperty(Monitor monitor, Area area) {
         Objects.requireNonNull(monitor, "monitor must not be null");
-        var id = monitor.id();
+        Objects.requireNonNull(area, "area must not be null");
+        var key = new AreaKey(monitor.id(), area);
         return Bindings.createBooleanBinding(
-            () -> location(id).isPresent(), folder(id), sourceImage(id)
+            () -> location(key).isPresent(), folder(key), sourceImage(key)
         );
     }
 
     /**
-     * Opens the location of the wallpaper source of a monitor in the file
-     * manager. It is the registered folder, or the folder of the source image
-     * when no folder is registered. Nothing is opened if the monitor has neither.
+     * Opens the location of the image source of an area in the file manager.
+     * It is the registered folder, or the folder of the source image when no
+     * folder is registered. Nothing is opened if the area has neither.
      *
      * @param monitor monitor of the location
-     * @throws NullPointerException if monitor is null
+     * @param area    area of the location
+     * @throws NullPointerException if monitor or area is null
      * @throws com.sosuisha.domain.exception.FolderOpenException if the folder cannot be opened
      */
-    public void openLocation(Monitor monitor) {
+    public void openLocation(Monitor monitor, Area area) {
         Objects.requireNonNull(monitor, "monitor must not be null");
-        location(monitor.id()).ifPresent(folderOpener::open);
+        Objects.requireNonNull(area, "area must not be null");
+        location(new AreaKey(monitor.id(), area)).ifPresent(folderOpener::open);
     }
 
     /**
@@ -229,37 +277,52 @@ public class MonitorsViewModel {
     }
 
     /**
-     * Handles the files dropped on the frame of a monitor. The first folder or
+     * Handles the files dropped on an area of a monitor. The first folder or
      * image file decides what happens. A folder is registered as the image
-     * folder of the monitor, and an image picked from it becomes the
-     * wallpaper. An image file is fitted in the monitor and set as its
-     * wallpaper, and the folder of the monitor is unregistered. Nothing
-     * happens if neither is dropped. The settings are saved after a change.
+     * folder of the area, and an image picked from it becomes the source
+     * image of the area. An image file becomes the source image of the area,
+     * and the folder of the area is unregistered. The wallpaper is remade if
+     * the area is in use. Nothing happens if neither is dropped. The settings
+     * are saved after a change.
      *
      * @param monitor monitor whose frame received the files
+     * @param area    area of the frame that received the files
      * @param files   dropped files
-     * @throws NullPointerException if monitor or files is null
+     * @throws NullPointerException if monitor, area or files is null
      */
-    public void dropFiles(Monitor monitor, List<Path> files) {
+    public void dropFiles(Monitor monitor, Area area, List<Path> files) {
         Objects.requireNonNull(monitor, "monitor must not be null");
+        Objects.requireNonNull(area, "area must not be null");
         Objects.requireNonNull(files, "files must not be null");
         knownMonitors.put(monitor.id(), monitor);
+        var key = new AreaKey(monitor.id(), area);
         for (var file : files) {
             // The steps that can fail come first, so a failure leaves the
             // settings as they were.
             if (Files.isDirectory(file)) {
                 var picked = imagePicker.pick(file);
-                picked.ifPresent(image -> applyWallpaper(monitor, image));
-                folder(monitor.id()).set(Optional.of(file));
-                picked.ifPresent(image -> sourceImage(monitor.id()).set(Optional.of(image)));
+                if (picked.isPresent()) {
+                    applyWallpaper(
+                        monitor, area, new AreaSettings(
+                            Optional.of(file), picked, alignment(key).get(), fillColor(key).get()
+                        )
+                    );
+                }
+                folder(key).set(Optional.of(file));
+                picked.ifPresent(image -> sourceImage(key).set(Optional.of(image)));
                 saveSettings();
                 return;
             }
             if (ImageFiles.hasImageExtension(file)) {
-                applyWallpaper(monitor, file);
                 // A folder left registered would replace the dropped image on the next randomize.
-                folder(monitor.id()).set(Optional.empty());
-                sourceImage(monitor.id()).set(Optional.of(file));
+                applyWallpaper(
+                    monitor, area, new AreaSettings(
+                        Optional.empty(), Optional.of(file), alignment(key).get(),
+                        fillColor(key).get()
+                    )
+                );
+                folder(key).set(Optional.empty());
+                sourceImage(key).set(Optional.of(file));
                 saveSettings();
                 return;
             }
@@ -268,13 +331,16 @@ public class MonitorsViewModel {
 
     /**
      * Changes the wallpaper of every connected monitor that has a registered
-     * folder. Each monitor gets an image picked at random from its own folder.
-     * A monitor without a folder, or with a folder that has no image, keeps
-     * its wallpaper. The picked images become the source images.
+     * folder in an area in use. Each such area gets an image picked at random
+     * from its own folder. The other areas and monitors keep their images.
+     * The picked images become the source images.
      */
     public void randomizeAll() {
         for (var change : wallpaperChanger.randomizeAll()) {
-            sourceImage(change.monitorId()).set(Optional.of(change.source()));
+            for (var area : Area.values()) {
+                sourceImage(new AreaKey(change.monitorId(), area))
+                    .set(change.settings().area(area).image());
+            }
             wallpaper(change.monitorId()).set(Optional.of(change.wallpaper()));
         }
     }
@@ -289,10 +355,15 @@ public class MonitorsViewModel {
         restoring = true;
         try {
             saved.forEach((monitorId, settings) -> {
-                folder(monitorId).set(settings.folder());
-                sourceImage(monitorId).set(settings.image());
-                alignment(monitorId).set(settings.alignment());
-                fillColor(monitorId).set(settings.fillColor());
+                split(monitorId).set(settings.split());
+                for (var area : Area.values()) {
+                    var key = new AreaKey(monitorId, area);
+                    var areaSettings = settings.area(area);
+                    folder(key).set(areaSettings.folder());
+                    sourceImage(key).set(areaSettings.image());
+                    alignment(key).set(areaSettings.alignment());
+                    fillColor(key).set(areaSettings.fillColor());
+                }
             });
         } finally {
             restoring = false;
@@ -300,62 +371,89 @@ public class MonitorsViewModel {
     }
 
     private void saveSettings() {
-        var ids = new HashSet<String>();
-        ids.addAll(alignments.keySet());
-        ids.addAll(fillColors.keySet());
-        ids.addAll(folders.keySet());
-        ids.addAll(sourceImages.keySet());
+        var ids = new HashSet<String>(splits.keySet());
+        for (var keys : List.of(
+            alignments.keySet(), fillColors.keySet(), folders.keySet(), sourceImages.keySet()
+        )) {
+            keys.forEach(key -> ids.add(key.monitorId()));
+        }
         var settings = new HashMap<String, MonitorSettings>();
         for (var id : ids) {
-            settings.put(
-                id, new MonitorSettings(
-                    folder(id).get(), sourceImage(id).get(),
-                    alignment(id).get(),
-                    fillColor(id).get()
-                )
-            );
+            settings.put(id, settingsOf(id));
         }
         settingsRepository.save(Map.copyOf(settings));
     }
 
-    private ObjectProperty<Alignment> alignment(String monitorId) {
-        return setting(alignments, monitorId, Alignment.LEFT);
+    private MonitorSettings settingsOf(String monitorId) {
+        return new MonitorSettings(
+            split(monitorId).get(), areaSettingsOf(new AreaKey(monitorId, Area.WHOLE)),
+            areaSettingsOf(new AreaKey(monitorId, Area.LEFT)),
+            areaSettingsOf(new AreaKey(monitorId, Area.RIGHT))
+        );
     }
 
-    private ObjectProperty<FillColor> fillColor(String monitorId) {
-        return setting(fillColors, monitorId, FillColor.WHITE);
+    private AreaSettings areaSettingsOf(AreaKey key) {
+        return new AreaSettings(
+            folder(key).get(), sourceImage(key).get(), alignment(key).get(), fillColor(key).get()
+        );
+    }
+
+    private BooleanProperty split(String monitorId) {
+        return splits.computeIfAbsent(monitorId, _ -> {
+            var split = new SimpleBooleanProperty(false);
+            split.subscribe((_, _) -> {
+                if (restoring) { return; }
+                saveSettings();
+                remakeWallpaper(monitorId);
+            });
+            return split;
+        });
+    }
+
+    private ObjectProperty<Alignment> alignment(AreaKey key) {
+        return setting(alignments, key, AreaSettings.DEFAULT.alignment());
+    }
+
+    private ObjectProperty<FillColor> fillColor(AreaKey key) {
+        return setting(fillColors, key, AreaSettings.DEFAULT.fillColor());
     }
 
     private <T> ObjectProperty<T> setting(
-        Map<String, ObjectProperty<T>> settings, String monitorId, T initialValue) {
-        return settings.computeIfAbsent(monitorId, _ -> {
+        Map<AreaKey, ObjectProperty<T>> settings, AreaKey key, T initialValue) {
+        return settings.computeIfAbsent(key, _ -> {
             var setting = new SimpleObjectProperty<>(initialValue);
             setting.subscribe((_, _) -> {
                 if (restoring) { return; }
                 saveSettings();
-                // Only the methods that take a Monitor change a setting, and
-                // they register the monitor first.
-                var monitor = Objects.requireNonNull(knownMonitors.get(monitorId));
-                sourceImage(monitorId).get().ifPresent(image -> applyWallpaper(monitor, image));
+                // A change of an area that is not in use does not show on the wallpaper.
+                if (settingsOf(key.monitorId()).activeAreas().contains(key.area())) {
+                    remakeWallpaper(key.monitorId());
+                }
             });
             return setting;
         });
     }
 
-    private ReadOnlyObjectWrapper<Optional<Path>> folder(String monitorId) {
-        return folders
-            .computeIfAbsent(monitorId, _ -> new ReadOnlyObjectWrapper<>(Optional.empty()));
+    private void remakeWallpaper(String monitorId) {
+        // Only the methods that take a Monitor change a setting, and they
+        // register the monitor first.
+        var monitor = Objects.requireNonNull(knownMonitors.get(monitorId));
+        wallpaperChanger.change(monitor, settingsOf(monitorId))
+            .ifPresent(changed -> wallpaper(monitorId).set(Optional.of(changed)));
     }
 
-    private ObjectProperty<Optional<Path>> sourceImage(String monitorId) {
-        return sourceImages
-            .computeIfAbsent(monitorId, _ -> new SimpleObjectProperty<>(Optional.empty()));
+    private ReadOnlyObjectWrapper<Optional<Path>> folder(AreaKey key) {
+        return folders.computeIfAbsent(key, _ -> new ReadOnlyObjectWrapper<>(Optional.empty()));
     }
 
-    private Optional<Path> location(String monitorId) {
-        return folder(monitorId).get()
+    private ObjectProperty<Optional<Path>> sourceImage(AreaKey key) {
+        return sourceImages.computeIfAbsent(key, _ -> new SimpleObjectProperty<>(Optional.empty()));
+    }
+
+    private Optional<Path> location(AreaKey key) {
+        return folder(key).get()
             .or(
-                () -> sourceImage(monitorId).get()
+                () -> sourceImage(key).get()
                     .flatMap(image -> Optional.ofNullable(image.getParent()))
             );
     }
@@ -371,10 +469,13 @@ public class MonitorsViewModel {
             .computeIfAbsent(monitorId, _ -> new ReadOnlyObjectWrapper<>(Optional.empty()));
     }
 
-    private void applyWallpaper(Monitor monitor, Path image) {
-        var changed = wallpaperChanger.change(
-            monitor, image, alignment(monitor.id()).get(), fillColor(monitor.id()).get()
-        );
-        wallpaper(monitor.id()).set(Optional.of(changed));
+    /**
+     * Remakes the wallpaper with new settings of an area, if the area is in use.
+     */
+    private void applyWallpaper(Monitor monitor, Area area, AreaSettings areaSettings) {
+        var settings = settingsOf(monitor.id()).with(area, areaSettings);
+        if (!settings.activeAreas().contains(area)) { return; }
+        wallpaperChanger.change(monitor, settings)
+            .ifPresent(changed -> wallpaper(monitor.id()).set(Optional.of(changed)));
     }
 }

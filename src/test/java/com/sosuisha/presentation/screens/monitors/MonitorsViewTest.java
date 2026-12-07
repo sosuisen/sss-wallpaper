@@ -20,6 +20,8 @@ import org.testfx.framework.junit5.Start;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.domain.model.Alignment;
 import com.sosuisha.domain.model.FillColor;
+import com.sosuisha.domain.model.Area;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.repository.NullMonitorSettingsRepository;
 import com.sosuisha.domain.service.ImagePicker;
@@ -32,6 +34,7 @@ import atlantafx.base.theme.PrimerLight;
 
 import javafx.application.Application;
 import javafx.scene.Node;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HeaderBar;
@@ -70,9 +73,12 @@ class MonitorsViewTest {
             @Override
             public Map<String, MonitorSettings> load() {
                 return Map.of(
-                    "left", new MonitorSettings(
-                        Optional.of(Path.of("pictures", "cats")), Optional.empty(), Alignment.LEFT,
-                        FillColor.WHITE
+                    "left", MonitorSettings.DEFAULT.with(
+                        Area.WHOLE, new AreaSettings(
+                            Optional.of(Path.of("pictures", "cats")), Optional.empty(),
+                            Alignment.LEFT,
+                            FillColor.WHITE
+                        )
                     )
                 );
             }
@@ -161,7 +167,7 @@ class MonitorsViewTest {
         robot.interact(() -> alignment.setValue(Alignment.RIGHT));
 
         var firstMonitor = viewModel.getMonitors().getFirst();
-        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor).get());
+        assertEquals(Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor, Area.WHOLE).get());
     }
 
     @Test
@@ -177,10 +183,11 @@ class MonitorsViewTest {
     @Test
     @DisplayName("枠は、ViewModelが計算した大きさで表示される")
     void each_frame_is_shown_in_the_size_that_the_view_model_calculates(FxRobot robot) {
-        var frames = robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren();
+        var columns = robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren();
 
-        for (var frame : frames.stream().map(Region.class::cast).toList()) {
-            var size = viewModel.frameSize((Monitor) frame.getUserData());
+        for (var column : columns) {
+            var frame = robot.from(column).lookup("#frame").queryAs(Region.class);
+            var size = viewModel.frameSize((Monitor) column.getUserData());
             assertEquals(size.width(), frame.getPrefWidth(), 0.001);
             assertEquals(size.height(), frame.getPrefHeight(), 0.001);
         }
@@ -221,6 +228,56 @@ class MonitorsViewTest {
     }
 
     @Test
+    @DisplayName("枠の真下の「Split」をチェックすると、そのモニターが分割される")
+    void checking_split_below_a_frame_splits_the_monitor(FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var frame = robot.from(firstColumn).lookup("#frame").queryAs(Region.class);
+        var split = robot.from(firstColumn).lookup("#split").queryAs(CheckBox.class);
+
+        robot.interact(() -> split.setSelected(true));
+
+        var firstMonitor = viewModel.getMonitors().getFirst();
+        assertTrue(viewModel.splitProperty(firstMonitor).get());
+        var frameBounds = frame.localToScene(frame.getBoundsInLocal());
+        var splitBounds = split.localToScene(split.getBoundsInLocal());
+        assertTrue(splitBounds.getMinY() >= frameBounds.getMaxY());
+    }
+
+    @Test
+    @DisplayName("分割すると、枠の左右に「場所を開く」、寄せ方、埋める色が出て、右の寄せ方は右半分の寄せ方になる")
+    void splitting_shows_the_controls_on_both_halves_and_the_right_ones_set_the_right_half(
+        FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var firstMonitor = viewModel.getMonitors().getFirst();
+
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(true));
+
+        assertEquals(2, robot.from(firstColumn).lookup("#openLocation").queryAll().size());
+        assertEquals(2, robot.from(firstColumn).lookup("#fillColor").queryAll().size());
+        ComboBox<Alignment> rightAlignment =
+            robot.from(area(robot, firstColumn, Area.RIGHT)).lookup("#alignment").queryComboBox();
+        robot.interact(() -> rightAlignment.setValue(Alignment.RIGHT));
+        assertEquals(
+            Alignment.RIGHT, viewModel.alignmentProperty(firstMonitor, Area.RIGHT).get()
+        );
+    }
+
+    @Test
+    @DisplayName("分割を戻すと、枠には操作が1組だけ出る")
+    void unsplitting_shows_only_one_set_of_controls(FxRobot robot) {
+        var firstColumn =
+            robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren().getFirst();
+        var firstMonitor = viewModel.getMonitors().getFirst();
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(true));
+
+        robot.interact(() -> viewModel.splitProperty(firstMonitor).set(false));
+
+        assertEquals(1, robot.from(firstColumn).lookup("#alignment").queryAll().size());
+    }
+
+    @Test
     @DisplayName("枠の埋める色を黒に切り替えると、そのモニターの埋める色が黒になる")
     void switching_the_fill_color_of_a_frame_to_black_sets_the_fill_color_of_the_monitor_to_black(
         FxRobot robot) {
@@ -231,6 +288,13 @@ class MonitorsViewTest {
         robot.interact(() -> fillColor.setValue(FillColor.BLACK));
 
         var firstMonitor = viewModel.getMonitors().getFirst();
-        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(firstMonitor).get());
+        assertEquals(FillColor.BLACK, viewModel.fillColorProperty(firstMonitor, Area.WHOLE).get());
+    }
+
+    private static Node area(FxRobot robot, Node column, Area area) {
+        return robot.from(column).lookup("#area").queryAll().stream()
+            .filter(node -> node.getUserData() == area)
+            .findFirst()
+            .orElseThrow();
     }
 }

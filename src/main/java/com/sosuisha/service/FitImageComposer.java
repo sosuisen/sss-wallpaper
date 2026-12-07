@@ -6,19 +6,21 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 
 import javax.imageio.ImageIO;
 
 import com.sosuisha.domain.exception.ImageComposeException;
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.domain.service.ImageComposer;
 
 /**
- * Image composer that fits the source image in the monitor with its aspect
- * ratio kept, and fills the rest with a color.
+ * Image composer that fits the source image of each area in its column with
+ * its aspect ratio kept, and fills the rest of the column with a color.
  */
 public class FitImageComposer implements ImageComposer {
     private final Path outputFolder;
@@ -34,14 +36,32 @@ public class FitImageComposer implements ImageComposer {
     }
 
     @Override
-    public Path compose(Path source, Monitor monitor, Alignment alignment, FillColor fillColor)
-        throws ImageComposeException {
-        Objects.requireNonNull(source, "source must not be null");
+    public Path compose(Monitor monitor, List<AreaSettings> areas) throws ImageComposeException {
         Objects.requireNonNull(monitor, "monitor must not be null");
-        Objects.requireNonNull(alignment, "alignment must not be null");
-        Objects.requireNonNull(fillColor, "fillColor must not be null");
-        var fitted = fit(read(source), monitor.width(), monitor.height(), alignment, fillColor);
-        return save(fitted, monitor);
+        Objects.requireNonNull(areas, "areas must not be null");
+        if (areas.isEmpty()) { throw new IllegalArgumentException("areas must not be empty"); }
+        int width = monitor.width();
+        int height = monitor.height();
+        var canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = canvas.createGraphics();
+        try {
+            for (int i = 0; i < areas.size(); i++) {
+                // The edges are computed from the whole width, so the columns
+                // leave no gap even when the width does not divide evenly.
+                int left = width * i / areas.size();
+                int right = width * (i + 1) / areas.size();
+                graphics.drawImage(fitArea(areas.get(i), right - left, height), left, 0, null);
+            }
+        } finally {
+            graphics.dispose();
+        }
+        return save(canvas, monitor);
+    }
+
+    private static BufferedImage fitArea(AreaSettings area, int width, int height) {
+        return area.image()
+            .map(image -> fit(read(image), width, height, area.alignment(), area.fillColor()))
+            .orElseGet(() -> filled(width, height, area.fillColor()));
     }
 
     /**
@@ -67,6 +87,20 @@ public class FitImageComposer implements ImageComposer {
         };
         int y = (height - fittedHeight) / 2;
 
+        var canvas = filled(width, height, fillColor);
+        var graphics = canvas.createGraphics();
+        try {
+            graphics.setRenderingHint(
+                RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC
+            );
+            graphics.drawImage(source, x, y, fittedWidth, fittedHeight, null);
+        } finally {
+            graphics.dispose();
+        }
+        return canvas;
+    }
+
+    private static BufferedImage filled(int width, int height, FillColor fillColor) {
         var canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         var graphics = canvas.createGraphics();
         try {
@@ -77,10 +111,6 @@ public class FitImageComposer implements ImageComposer {
                 }
             );
             graphics.fillRect(0, 0, width, height);
-            graphics.setRenderingHint(
-                RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC
-            );
-            graphics.drawImage(source, x, y, fittedWidth, fittedHeight, null);
         } finally {
             graphics.dispose();
         }

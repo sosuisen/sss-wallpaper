@@ -22,7 +22,6 @@ import com.sosuisha.presentation.WindowManager;
 import atlantafx.base.theme.PrimerLight;
 
 import javafx.application.Application;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 
@@ -58,9 +57,9 @@ class MonitorsViewWithManyMonitorsTest {
     @DisplayName("モニターが多いとき、枠は合計幅が決まった幅に収まる大きさで表示される")
     void with_many_monitors_the_frames_are_shown_in_sizes_that_fit_in_the_fixed_width(
         FxRobot robot) {
-        var frames = robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren();
+        var frames = robot.lookup("#monitorFrames #frame").queryAllAs(Region.class);
 
-        double totalWidth = frames.stream().mapToDouble(f -> ((Region) f).getPrefWidth()).sum();
+        double totalWidth = frames.stream().mapToDouble(Region::getPrefWidth).sum();
 
         assertEquals(MonitorsViewModel.MAX_FRAMES_WIDTH, totalWidth, 0.001);
     }

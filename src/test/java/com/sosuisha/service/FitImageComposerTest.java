@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 import javax.imageio.ImageIO;
 
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sosuisha.domain.exception.ImageComposeException;
 import com.sosuisha.domain.model.Alignment;
+import com.sosuisha.domain.model.AreaSettings;
 import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
 
@@ -28,6 +30,7 @@ class FitImageComposerTest {
     private static final int RED = Color.RED.getRGB();
     private static final int WHITE = Color.WHITE.getRGB();
     private static final int BLACK = Color.BLACK.getRGB();
+    private static final int BLUE = Color.BLUE.getRGB();
     private static final Monitor WIDE_MONITOR = new Monitor("wide", 0, 0, 200, 100);
 
     @TempDir
@@ -79,7 +82,8 @@ class FitImageComposerTest {
 
         var composed =
             composer.compose(
-                writeRedPng("source.jpg", 50, 100), WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE
+                WIDE_MONITOR,
+                whole(writeRedPng("source.jpg", 50, 100), Alignment.LEFT, FillColor.WHITE)
             );
 
         var image = ImageIO.read(composed.toFile());
@@ -94,9 +98,10 @@ class FitImageComposerTest {
         throws IOException {
         var composer = new FitImageComposer(tempDir.resolve("out"));
         var source = writeRedPng("source.png", 50, 100);
-        var first = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        var first = composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
-        var second = composer.compose(source, WIDE_MONITOR, Alignment.RIGHT, FillColor.WHITE);
+        var second =
+            composer.compose(WIDE_MONITOR, whole(source, Alignment.RIGHT, FillColor.WHITE));
 
         assertFalse(Files.exists(first));
         try (var files = Files.list(tempDir.resolve("out"))) {
@@ -111,10 +116,10 @@ class FitImageComposerTest {
         var composer = new FitImageComposer(tempDir.resolve("out"));
         var source = writeRedPng("source.png", 50, 100);
         var other = composer.compose(
-            source, new Monitor("other", 200, 0, 200, 100), Alignment.LEFT, FillColor.WHITE
+            new Monitor("other", 200, 0, 200, 100), whole(source, Alignment.LEFT, FillColor.WHITE)
         );
 
-        composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
         assertTrue(Files.exists(other));
     }
@@ -125,10 +130,11 @@ class FitImageComposerTest {
         throws IOException {
         var composer = new FitImageComposer(tempDir.resolve("out"));
         var source = writeRedPng("source.png", 50, 100);
-        var old = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        var old = composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
         try (var _ = holdWithoutDeleteSharing(old)) {
-            var composed = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+            var composed =
+                composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
             assertTrue(Files.exists(composed));
             assertTrue(Files.exists(old));
@@ -141,12 +147,13 @@ class FitImageComposerTest {
         throws IOException {
         var composer = new FitImageComposer(tempDir.resolve("out"));
         var source = writeRedPng("source.png", 50, 100);
-        var held = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        var held = composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
         try (var _ = holdWithoutDeleteSharing(held)) {
-            var deletable = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+            var deletable =
+                composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
-            composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+            composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
             assertFalse(Files.exists(deletable));
         }
@@ -158,12 +165,12 @@ class FitImageComposerTest {
         throws IOException {
         var composer = new FitImageComposer(tempDir.resolve("out"));
         var source = writeRedPng("source.png", 50, 100);
-        var old = composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        var old = composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
         try (var _ = holdWithoutDeleteSharing(old)) {
-            composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+            composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
         }
 
-        composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE);
+        composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE));
 
         assertFalse(Files.exists(old));
     }
@@ -176,7 +183,7 @@ class FitImageComposerTest {
 
         assertThrows(
             ImageComposeException.class,
-            () -> composer.compose(notImage, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE)
+            () -> composer.compose(WIDE_MONITOR, whole(notImage, Alignment.LEFT, FillColor.WHITE))
         );
     }
 
@@ -199,7 +206,7 @@ class FitImageComposerTest {
 
         assertThrows(
             ImageComposeException.class,
-            () -> composer.compose(deleted, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE)
+            () -> composer.compose(WIDE_MONITOR, whole(deleted, Alignment.LEFT, FillColor.WHITE))
         );
     }
 
@@ -213,8 +220,61 @@ class FitImageComposerTest {
 
         assertThrows(
             ImageComposeException.class,
-            () -> composer.compose(source, WIDE_MONITOR, Alignment.LEFT, FillColor.WHITE)
+            () -> composer.compose(WIDE_MONITOR, whole(source, Alignment.LEFT, FillColor.WHITE))
         );
+    }
+
+    @Test
+    @DisplayName("範囲が2つのとき、左の画像は左半分に、右の画像は右半分に、それぞれの寄せ方と埋める色で収まる")
+    void with_two_areas_each_image_is_fitted_in_its_half_with_its_own_alignment_and_fill_color()
+        throws IOException {
+        var composer = new FitImageComposer(tempDir.resolve("out"));
+        // Each image is twice the height of a 100x100 half, so it is shrunk to 50x100.
+        var left = new AreaSettings(
+            Optional.empty(), Optional.of(writePng("left.png", Color.RED, 100, 200)),
+            Alignment.LEFT, FillColor.WHITE
+        );
+        var right = new AreaSettings(
+            Optional.empty(), Optional.of(writePng("right.png", Color.BLUE, 100, 200)),
+            Alignment.RIGHT, FillColor.BLACK
+        );
+
+        var image =
+            ImageIO.read(composer.compose(WIDE_MONITOR, List.of(left, right)).toFile());
+
+        assertEquals(RED, image.getRGB(0, 50));
+        assertEquals(WHITE, image.getRGB(52, 50));
+        assertEquals(WHITE, image.getRGB(98, 50));
+        assertEquals(BLACK, image.getRGB(102, 50));
+        assertEquals(BLACK, image.getRGB(147, 50));
+        assertEquals(BLUE, image.getRGB(151, 50));
+        assertEquals(BLUE, image.getRGB(199, 50));
+    }
+
+    @Test
+    @DisplayName("画像のない範囲は、その範囲の埋める色で埋まる")
+    void an_area_without_an_image_is_filled_with_its_fill_color() throws IOException {
+        var composer = new FitImageComposer(tempDir.resolve("out"));
+        // White, because a canvas that nothing is drawn on is black.
+        var empty =
+            new AreaSettings(Optional.empty(), Optional.empty(), Alignment.LEFT, FillColor.WHITE);
+        var right = new AreaSettings(
+            Optional.empty(), Optional.of(writePng("right.png", Color.RED, 100, 100)),
+            Alignment.LEFT, FillColor.BLACK
+        );
+
+        var image =
+            ImageIO.read(composer.compose(WIDE_MONITOR, List.of(empty, right)).toFile());
+
+        assertEquals(WHITE, image.getRGB(0, 50));
+        assertEquals(WHITE, image.getRGB(99, 50));
+        assertEquals(RED, image.getRGB(100, 50));
+    }
+
+    private static List<AreaSettings> whole(
+        Path source, Alignment alignment, FillColor fillColor) {
+        return List
+            .of(new AreaSettings(Optional.empty(), Optional.of(source), alignment, fillColor));
     }
 
     /**
@@ -235,9 +295,18 @@ class FitImageComposerTest {
     }
 
     private Path writeRedPng(String name, int width, int height) throws IOException {
+        return writePng(name, Color.RED, width, height);
+    }
+
+    private Path writePng(String name, Color color, int width, int height) throws IOException {
+        var image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        graphics.setColor(color);
+        graphics.fillRect(0, 0, width, height);
+        graphics.dispose();
         var file = tempDir.resolve(name);
         // The content is PNG even for a .jpg name. ImageIO reads by content.
-        ImageIO.write(redImage(width, height), "png", file.toFile());
+        ImageIO.write(image, "png", file.toFile());
         return file;
     }
 }
