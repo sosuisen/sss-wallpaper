@@ -1,5 +1,6 @@
 package com.sosuisha.presentation.screens.monitors;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.stream.IntStream;
 
@@ -13,6 +14,7 @@ import com.sosuisha.presentation.View;
 import atlantafx.base.theme.Styles;
 
 import io.github.sosuisen.jfxbuilder.controls.ButtonBuilder;
+import io.github.sosuisen.jfxbuilder.controls.CheckBoxBuilder;
 import io.github.sosuisen.jfxbuilder.controls.ComboBoxBuilder;
 import io.github.sosuisen.jfxbuilder.controls.LabelBuilder;
 import io.github.sosuisen.jfxbuilder.graphics.HBoxBuilder;
@@ -105,13 +107,33 @@ public class MonitorsView implements View {
         var monitors = viewModel.getMonitors();
         frames.getChildren().setAll(
             IntStream.range(0, monitors.size())
-                .mapToObj(i -> frame(monitors.get(i), i + 1))
+                .mapToObj(i -> column(monitors.get(i), i + 1))
                 .toList()
         );
     }
 
+    private Node column(Monitor monitor, int number) {
+        return VBoxBuilder.withChildren(
+            frame(monitor, number),
+            CheckBoxBuilder.create()
+                .id("split")
+                .text("Split")
+                .selectedPropertyApply(
+                    selected -> selected.bindBidirectional(viewModel.splitProperty(monitor))
+                )
+                .build()
+        )
+            .alignment(Pos.TOP_CENTER)
+            .spacing(4)
+            .userData(monitor)
+            .build();
+    }
+
     private Node frame(Monitor monitor, int number) {
         var size = viewModel.frameSize(monitor);
+        var areas = HBoxBuilder.create().build();
+        viewModel.activeAreasProperty(monitor)
+            .subscribe(active -> showAreas(areas, monitor, size, active));
         return StackPaneBuilder.withChildren(
             ImageViewBuilder.create()
                 .id("thumbnail")
@@ -120,14 +142,37 @@ public class MonitorsView implements View {
                 .preserveRatio(true)
                 .apply(thumbnail -> showWallpaper(thumbnail, monitor, size))
                 .build(),
-            LabelBuilder.create().id("number").text(String.valueOf(number)).style(LABEL_STYLE)
-                .build(),
+            areas,
+            LabelBuilder.create()
+                .id("number")
+                .text(String.valueOf(number))
+                .style(LABEL_STYLE)
+                // The number sits on the areas, so it must not catch the dropped files.
+                .mouseTransparent(true)
+                .build()
+        )
+            .id("frame")
+            .prefWidth(size.width())
+            .prefHeight(size.height())
+            // The frame keeps the shape of the monitor, so the HBox must not stretch it.
+            .apply(frame -> frame.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE))
+            .style("-fx-border-color: -color-border-default; -fx-border-width: 2;")
+            .build();
+    }
+
+    private void showAreas(HBox areas, Monitor monitor, FrameSize size, List<Area> active) {
+        double width = size.width() / active.size();
+        areas.getChildren().setAll(
+            active.stream().map(area -> area(monitor, area, width, size.height())).toList()
+        );
+    }
+
+    private Node area(Monitor monitor, Area area, double width, double height) {
+        return StackPaneBuilder.withChildren(
             LabelBuilder.create()
                 .id("sourceName")
                 .style(LABEL_STYLE)
-                .textPropertyApply(
-                    text -> text.bind(viewModel.sourceNameProperty(monitor, Area.WHOLE))
-                )
+                .textPropertyApply(text -> text.bind(viewModel.sourceNameProperty(monitor, area)))
                 .alignmentInStackPane(Pos.TOP_CENTER)
                 .build(),
             // Stacked, because a frame of a portrait monitor is too narrow
@@ -139,19 +184,16 @@ public class MonitorsView implements View {
                     .text("Open location")
                     .disablePropertyApply(
                         disable -> disable
-                            .bind(
-                                Bindings.not(viewModel.canOpenLocationProperty(monitor, Area.WHOLE))
-                            )
+                            .bind(Bindings.not(viewModel.canOpenLocationProperty(monitor, area)))
                     )
-                    .onAction(_ -> viewModel.openLocation(monitor, Area.WHOLE))
+                    .onAction(_ -> viewModel.openLocation(monitor, area))
                     .build(),
                 ComboBoxBuilder.<Alignment>create()
                     .id("alignment")
                     .addStyleClass(Styles.SMALL)
                     .apply(comboBox -> comboBox.getItems().addAll(Alignment.values()))
                     .valuePropertyApply(
-                        prop -> prop
-                            .bindBidirectional(viewModel.alignmentProperty(monitor, Area.WHOLE))
+                        prop -> prop.bindBidirectional(viewModel.alignmentProperty(monitor, area))
                     )
                     .build(),
                 ComboBoxBuilder.<FillColor>create()
@@ -159,28 +201,24 @@ public class MonitorsView implements View {
                     .addStyleClass(Styles.SMALL)
                     .apply(comboBox -> comboBox.getItems().addAll(FillColor.values()))
                     .valuePropertyApply(
-                        prop -> prop
-                            .bindBidirectional(viewModel.fillColorProperty(monitor, Area.WHOLE))
+                        prop -> prop.bindBidirectional(viewModel.fillColorProperty(monitor, area))
                     )
                     .build()
             )
                 .alignment(Pos.BOTTOM_CENTER)
                 .spacing(4)
                 .padding(new Insets(4))
-                // Without it, the box covers the whole frame and the thumbnail.
+                // Without it, the box covers the whole area and the thumbnail.
                 .apply(box -> box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE))
                 .alignmentInStackPane(Pos.BOTTOM_CENTER)
                 .build()
         )
-            .prefWidth(size.width())
-            .prefHeight(size.height())
-            // The frame keeps the shape of the monitor, so the HBox must not stretch it.
-            .apply(frame -> frame.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE))
-            .style("-fx-border-color: -color-border-default; -fx-border-width: 2;")
-            .userData(monitor)
+            .id("area")
+            .userData(area)
+            .prefWidth(width)
+            .prefHeight(height)
             .apply(
-                frame -> FileDrop
-                    .install(frame, files -> viewModel.dropFiles(monitor, Area.WHOLE, files))
+                pane -> FileDrop.install(pane, files -> viewModel.dropFiles(monitor, area, files))
             )
             .build();
     }

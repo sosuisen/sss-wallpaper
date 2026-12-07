@@ -38,6 +38,16 @@ public record MonitorSettings(
      * @return the whole area, or the left and right areas if the monitor is split
      */
     public List<Area> activeAreas() {
+        return activeAreas(split);
+    }
+
+    /**
+     * Returns the areas that make the wallpaper of a monitor, from left to right.
+     *
+     * @param split whether the monitor is split
+     * @return the whole area, or the left and right areas if the monitor is split
+     */
+    public static List<Area> activeAreas(boolean split) {
         return split ? List.of(Area.LEFT, Area.RIGHT) : List.of(Area.WHOLE);
     }
 

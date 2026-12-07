@@ -183,10 +183,11 @@ class MonitorsViewTest {
     @Test
     @DisplayName("枠は、ViewModelが計算した大きさで表示される")
     void each_frame_is_shown_in_the_size_that_the_view_model_calculates(FxRobot robot) {
-        var frames = robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren();
+        var columns = robot.lookup("#monitorFrames").queryAs(Pane.class).getChildren();
 
-        for (var frame : frames.stream().map(Region.class::cast).toList()) {
-            var size = viewModel.frameSize((Monitor) frame.getUserData());
+        for (var column : columns) {
+            var frame = robot.from(column).lookup("#frame").queryAs(Region.class);
+            var size = viewModel.frameSize((Monitor) column.getUserData());
             assertEquals(size.width(), frame.getPrefWidth(), 0.001);
             assertEquals(size.height(), frame.getPrefHeight(), 0.001);
         }

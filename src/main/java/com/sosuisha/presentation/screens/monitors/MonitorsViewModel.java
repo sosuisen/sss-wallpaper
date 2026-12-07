@@ -120,6 +120,19 @@ public class MonitorsViewModel {
     }
 
     /**
+     * Returns the areas of a monitor that make its wallpaper, from left to
+     * right. It follows the split of the monitor.
+     *
+     * @param monitor monitor of the areas
+     * @return the whole area, or the left and right areas if the monitor is split
+     * @throws NullPointerException if monitor is null
+     */
+    public ObservableValue<List<Area>> activeAreasProperty(Monitor monitor) {
+        Objects.requireNonNull(monitor, "monitor must not be null");
+        return splitProperty(monitor).map(split -> MonitorSettings.activeAreas(split));
+    }
+
+    /**
      * Returns the alignment of the image in an area of a monitor. The default
      * is {@link Alignment#LEFT}. Changing it saves the settings, and remakes
      * the wallpaper if the area is in use.
