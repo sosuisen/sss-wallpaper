@@ -29,4 +29,15 @@ public record AreaSettings(
         Objects.requireNonNull(alignment, "alignment must not be null");
         Objects.requireNonNull(fillColor, "fillColor must not be null");
     }
+
+    /**
+     * Returns the settings with another source image.
+     *
+     * @param newImage source image of the area
+     * @return settings with the new source image
+     * @throws NullPointerException if newImage is null
+     */
+    public AreaSettings withImage(Optional<Path> newImage) {
+        return new AreaSettings(folder, newImage, alignment, fillColor);
+    }
 }

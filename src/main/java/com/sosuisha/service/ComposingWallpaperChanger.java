@@ -10,10 +10,6 @@ import java.util.Optional;
 import com.sosuisha.domain.exception.ImageComposeException;
 import com.sosuisha.domain.exception.UnrecoverableException;
 import com.sosuisha.domain.exception.WallpaperException;
-import com.sosuisha.domain.model.Alignment;
-import com.sosuisha.domain.model.Area;
-import com.sosuisha.domain.model.AreaSettings;
-import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
 import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.model.WallpaperChange;
@@ -36,7 +32,7 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
      * Creates the changer.
      *
      * @param wallpaperService   service that reads the monitors and sets the wallpapers
-     * @param imageComposer      composer that fits an image in a monitor
+     * @param imageComposer      composer that fits the images in a monitor
      * @param imagePicker        picker that chooses an image from a registered folder
      * @param settingsRepository repository of the settings of each monitor
      * @throws NullPointerException if any argument is null
@@ -54,18 +50,15 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
     }
 
     @Override
-    public Path change(Monitor monitor, Path source, Alignment alignment, FillColor fillColor)
+    public Optional<Path> change(Monitor monitor, MonitorSettings settings)
         throws ImageComposeException, WallpaperException {
         Objects.requireNonNull(monitor, "monitor must not be null");
-        Objects.requireNonNull(source, "source must not be null");
-        Objects.requireNonNull(alignment, "alignment must not be null");
-        Objects.requireNonNull(fillColor, "fillColor must not be null");
-        var composed = imageComposer.compose(
-            monitor,
-            List.of(new AreaSettings(Optional.empty(), Optional.of(source), alignment, fillColor))
-        );
+        Objects.requireNonNull(settings, "settings must not be null");
+        var areas = settings.activeAreas().stream().map(settings::area).toList();
+        if (areas.stream().allMatch(area -> area.image().isEmpty())) { return Optional.empty(); }
+        var composed = imageComposer.compose(monitor, areas);
         wallpaperService.setWallpaper(monitor.id(), composed);
-        return composed;
+        return Optional.of(composed);
     }
 
     @Override
@@ -73,21 +66,21 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
         var settings = settingsRepository.load();
         var picks = pickImages(leftToRight(wallpaperService.listMonitors()), settings);
         if (picks.isEmpty()) { return List.of(); }
-        settingsRepository.save(withSourceImages(settings, picks));
+        settingsRepository.save(withPicks(settings, picks));
         return picks.stream()
-            .map(
-                pick -> new WallpaperChange(
-                    pick.monitor().id(), pick.image(),
-                    change(
-                        pick.monitor(), pick.image(), pick.settings().whole().alignment(),
-                        pick.settings().whole().fillColor()
+            .flatMap(
+                pick -> change(pick.monitor(), pick.settings())
+                    .map(
+                        wallpaper -> new WallpaperChange(
+                            pick.monitor().id(), pick.settings(), wallpaper
+                        )
                     )
-                )
+                    .stream()
             )
             .toList();
     }
 
-    private record Pick(Monitor monitor, Path image, MonitorSettings settings) {
+    private record Pick(Monitor monitor, MonitorSettings settings) {
     }
 
     private static List<Monitor> leftToRight(List<Monitor> monitors) {
@@ -98,29 +91,40 @@ public class ComposingWallpaperChanger implements WallpaperChanger {
         return monitors.stream()
             .flatMap(
                 monitor -> Optional.ofNullable(settings.get(monitor.id()))
-                    .flatMap(
-                        setting -> setting.whole().folder()
-                            .flatMap(folder -> imagePicker.pick(folder, setting.whole().image()))
-                            .map(image -> new Pick(monitor, image, setting))
-                    )
+                    .flatMap(this::pickImages)
+                    .map(picked -> new Pick(monitor, picked))
                     .stream()
             )
             .toList();
     }
 
-    private static Map<String, MonitorSettings> withSourceImages(
+    /**
+     * Picks a new image for each active area that has a folder.
+     *
+     * @return settings with the picked images, or empty if no image was picked
+     */
+    private Optional<MonitorSettings> pickImages(MonitorSettings settings) {
+        var updated = settings;
+        // Not found by comparing the settings, because a folder with one
+        // image picks the current image again, and that is still a pick.
+        var anyPicked = false;
+        for (var area : settings.activeAreas()) {
+            var current = settings.area(area);
+            var image =
+                current.folder().flatMap(folder -> imagePicker.pick(folder, current.image()));
+            if (image.isPresent()) {
+                updated = updated.with(area, current.withImage(image));
+                anyPicked = true;
+            }
+        }
+        return anyPicked ? Optional.of(updated) : Optional.empty();
+    }
+
+    private static Map<String, MonitorSettings> withPicks(
         Map<String, MonitorSettings> settings, List<Pick> picks) {
         var updated = new HashMap<>(settings);
         for (var pick : picks) {
-            var setting = pick.settings();
-            updated.put(
-                pick.monitor().id(), setting.with(
-                    Area.WHOLE, new AreaSettings(
-                        setting.whole().folder(), Optional.of(pick.image()),
-                        setting.whole().alignment(), setting.whole().fillColor()
-                    )
-                )
-            );
+            updated.put(pick.monitor().id(), pick.settings());
         }
         return Map.copyOf(updated);
     }

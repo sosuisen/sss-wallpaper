@@ -2,10 +2,10 @@ package com.sosuisha.domain.service;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
-import com.sosuisha.domain.model.Alignment;
-import com.sosuisha.domain.model.FillColor;
 import com.sosuisha.domain.model.Monitor;
+import com.sosuisha.domain.model.MonitorSettings;
 import com.sosuisha.domain.model.WallpaperChange;
 
 /**
@@ -13,8 +13,8 @@ import com.sosuisha.domain.model.WallpaperChange;
  */
 public class NullWallpaperChanger implements WallpaperChanger {
     @Override
-    public Path change(Monitor monitor, Path source, Alignment alignment, FillColor fillColor) {
-        return source;
+    public Optional<Path> change(Monitor monitor, MonitorSettings settings) {
+        return Optional.empty();
     }
 
     @Override

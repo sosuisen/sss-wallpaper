@@ -56,9 +56,12 @@ class ComposingWallpaperChangerTest {
         );
 
         var wallpaper =
-            changer.change(LEFT_MONITOR, Path.of("photo.jpg"), Alignment.RIGHT, FillColor.BLACK);
+            changer.change(
+                LEFT_MONITOR, MonitorSettings.DEFAULT
+                    .with(Area.WHOLE, image("photo.jpg", Alignment.RIGHT, FillColor.BLACK))
+            );
 
-        assertEquals(Path.of("photo.jpg@1920x1080-RIGHT-BLACK"), wallpaper);
+        assertEquals(Optional.of(Path.of("photo.jpg@1920x1080-RIGHT-BLACK")), wallpaper);
         assertEquals(List.of("set left:photo.jpg@1920x1080-RIGHT-BLACK"), events);
     }
 
@@ -181,8 +184,8 @@ class ComposingWallpaperChangerTest {
     }
 
     @Test
-    @DisplayName("ランダム変更の結果として、モニターごとに元の画像と設定した壁紙が返る")
-    void randomizing_returns_the_source_image_and_the_wallpaper_of_each_monitor() {
+    @DisplayName("ランダム変更の結果として、モニターごとに元の画像を入れた設定と、設定した壁紙が返る")
+    void randomizing_returns_the_settings_with_the_source_image_and_the_wallpaper_of_each_monitor() {
         var changer = new ComposingWallpaperChanger(
             recordingService(new ArrayList<>(), LEFT_MONITOR), NAMING_COMPOSER, PICK_RANDOM_PNG,
             recordingRepository(
@@ -195,8 +198,10 @@ class ComposingWallpaperChangerTest {
         assertEquals(
             List.of(
                 new WallpaperChange(
-                    "left", Path.of("photos", "random.png"),
-                    Path.of("random.png@1920x1080-LEFT-WHITE")
+                    "left", MonitorSettings.DEFAULT.with(
+                        Area.WHOLE, folder("photos")
+                            .withImage(Optional.of(Path.of("photos", "random.png")))
+                    ), Path.of("random.png@1920x1080-LEFT-WHITE")
                 )
             ),
             changes
@@ -315,7 +320,9 @@ class ComposingWallpaperChangerTest {
     }
 
     private static AreaSettings image(String image, Alignment alignment, FillColor fillColor) {
-        return new AreaSettings(Optional.empty(), Optional.of(Path.of(image)), alignment, fillColor);
+        return new AreaSettings(
+            Optional.empty(), Optional.of(Path.of(image)), alignment, fillColor
+        );
     }
 
     private static MonitorSettings folderSettings(String folder, Alignment alignment) {

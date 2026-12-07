@@ -849,7 +849,13 @@ class MonitorsViewModelTest {
             public List<WallpaperChange> randomizeAll() {
                 return List.of(
                     new WallpaperChange(
-                        "left", Path.of("photos", "cat.png"), Path.of("composed-cat.png")
+                        "left", MonitorSettings.DEFAULT.with(
+                            Area.WHOLE, new AreaSettings(
+                                Optional.of(Path.of("photos")),
+                                Optional.of(Path.of("photos", "cat.png")), Alignment.LEFT,
+                                FillColor.WHITE
+                            )
+                        ), Path.of("composed-cat.png")
                     )
                 );
             }

@@ -276,7 +276,7 @@ public class MonitorsViewModel {
      */
     public void randomizeAll() {
         for (var change : wallpaperChanger.randomizeAll()) {
-            sourceImage(change.monitorId()).set(Optional.of(change.source()));
+            sourceImage(change.monitorId()).set(change.settings().whole().image());
             wallpaper(change.monitorId()).set(Optional.of(change.wallpaper()));
         }
     }
@@ -376,9 +376,13 @@ public class MonitorsViewModel {
     }
 
     private void applyWallpaper(Monitor monitor, Path image) {
-        var changed = wallpaperChanger.change(
-            monitor, image, alignment(monitor.id()).get(), fillColor(monitor.id()).get()
+        var id = monitor.id();
+        var settings = MonitorSettings.DEFAULT.with(
+            Area.WHOLE, new AreaSettings(
+                folder(id).get(), Optional.of(image), alignment(id).get(), fillColor(id).get()
+            )
         );
-        wallpaper(monitor.id()).set(Optional.of(changed));
+        wallpaperChanger.change(monitor, settings)
+            .ifPresent(changed -> wallpaper(id).set(Optional.of(changed)));
     }
 }
