@@ -21,9 +21,11 @@ import com.sosuisha.domain.repository.MonitorSettingsRepository;
 /**
  * Settings repository that saves the settings in a properties file. Each key
  * is the monitor id followed by the name of the setting, such as
- * {@code <id>.folder}.
+ * {@code <id>.folder}. The settings of the halves have the name of the half
+ * before the name of the setting, such as {@code <id>.left.folder}.
  */
 public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepository {
+    private static final String SPLIT = ".split";
     private static final String FOLDER = ".folder";
     private static final String IMAGE = ".image";
     private static final String ALIGNMENT = ".alignment";
@@ -53,8 +55,8 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
         }
         var settings = new HashMap<String, MonitorSettings>();
         for (var key : properties.stringPropertyNames()) {
-            // Every monitor has an alignment, so the alignment keys list the monitors.
-            if (key.endsWith(ALIGNMENT)) {
+            // Every monitor has an alignment of the whole area, so these keys list the monitors.
+            if (key.endsWith(ALIGNMENT) && !isKeyOfHalf(key)) {
                 var monitorId = key.substring(0, key.length() - ALIGNMENT.length());
                 settings.put(monitorId, toSettings(properties, monitorId));
             }
@@ -66,13 +68,11 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
     public void save(Map<String, MonitorSettings> settings) throws RepositoryException {
         Objects.requireNonNull(settings, "settings must not be null");
         var properties = new Properties();
-        settings.forEach((monitorId, monitorSettings) -> {
-            var monitor = monitorSettings.whole();
-            monitor.folder()
-                .ifPresent(f -> properties.setProperty(monitorId + FOLDER, f.toString()));
-            monitor.image().ifPresent(i -> properties.setProperty(monitorId + IMAGE, i.toString()));
-            properties.setProperty(monitorId + ALIGNMENT, monitor.alignment().name());
-            properties.setProperty(monitorId + FILL_COLOR, monitor.fillColor().name());
+        settings.forEach((monitorId, monitor) -> {
+            properties.setProperty(monitorId + SPLIT, String.valueOf(monitor.split()));
+            for (var area : Area.values()) {
+                putArea(properties, monitorId + infix(area), monitor.area(area));
+            }
         });
         try {
             // An absolute path of a file always has a parent.
@@ -85,19 +85,35 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
         }
     }
 
+    private static boolean isKeyOfHalf(String key) {
+        return key.endsWith(infix(Area.LEFT) + ALIGNMENT)
+            || key.endsWith(infix(Area.RIGHT) + ALIGNMENT);
+    }
+
+    private static String infix(Area area) {
+        return switch (area) {
+            // The whole area has no infix, so files saved before the split was added still load.
+            case WHOLE -> "";
+            case LEFT -> ".left";
+            case RIGHT -> ".right";
+        };
+    }
+
+    private static void putArea(Properties properties, String prefix, AreaSettings area) {
+        area.folder().ifPresent(f -> properties.setProperty(prefix + FOLDER, f.toString()));
+        area.image().ifPresent(i -> properties.setProperty(prefix + IMAGE, i.toString()));
+        properties.setProperty(prefix + ALIGNMENT, area.alignment().name());
+        properties.setProperty(prefix + FILL_COLOR, area.fillColor().name());
+    }
+
     private MonitorSettings toSettings(Properties properties, String monitorId) {
-        var alignmentName = properties.getProperty(monitorId + ALIGNMENT);
         try {
-            return MonitorSettings.DEFAULT.with(
-                Area.WHOLE, new AreaSettings(
-                    Optional.ofNullable(properties.getProperty(monitorId + FOLDER)).map(Path::of),
-                    Optional.ofNullable(properties.getProperty(monitorId + IMAGE)).map(Path::of),
-                    Alignment.valueOf(alignmentName),
-                    // Files saved before the fill color was added have no fill color.
-                    Optional.ofNullable(properties.getProperty(monitorId + FILL_COLOR))
-                        .map(FillColor::valueOf)
-                        .orElse(FillColor.WHITE)
-                )
+            return new MonitorSettings(
+                // Files saved before the split was added have no split.
+                toSplit(properties.getProperty(monitorId + SPLIT, "false")),
+                toArea(properties, monitorId + infix(Area.WHOLE)),
+                toArea(properties, monitorId + infix(Area.LEFT)),
+                toArea(properties, monitorId + infix(Area.RIGHT))
             );
         } catch (IllegalArgumentException e) {
             // An unknown enum name or a path that is not valid on this PC.
@@ -105,5 +121,28 @@ public class PropertiesMonitorSettingsRepository implements MonitorSettingsRepos
                 "Broken setting of monitor " + monitorId + " in " + file, e
             );
         }
+    }
+
+    private static boolean toSplit(String value) {
+        return switch (value) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException("Not a boolean: " + value);
+        };
+    }
+
+    private static AreaSettings toArea(Properties properties, String prefix) {
+        return new AreaSettings(
+            Optional.ofNullable(properties.getProperty(prefix + FOLDER)).map(Path::of),
+            Optional.ofNullable(properties.getProperty(prefix + IMAGE)).map(Path::of),
+            // The halves of files saved before the split was added have no settings.
+            Optional.ofNullable(properties.getProperty(prefix + ALIGNMENT))
+                .map(Alignment::valueOf)
+                .orElse(AreaSettings.DEFAULT.alignment()),
+            // Files saved before the fill color was added have no fill color.
+            Optional.ofNullable(properties.getProperty(prefix + FILL_COLOR))
+                .map(FillColor::valueOf)
+                .orElse(AreaSettings.DEFAULT.fillColor())
+        );
     }
 }

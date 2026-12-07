@@ -65,7 +65,8 @@ class PropertiesMonitorSettingsRepositoryTest {
                     FillColor.WHITE
                 ),
                 new AreaSettings(
-                    Optional.of(tempDir.resolve("left")), Optional.of(tempDir.resolve("left/a.png")),
+                    Optional.of(tempDir.resolve("left")),
+                    Optional.of(tempDir.resolve("left/a.png")),
                     Alignment.RIGHT, FillColor.BLACK
                 ),
                 new AreaSettings(
