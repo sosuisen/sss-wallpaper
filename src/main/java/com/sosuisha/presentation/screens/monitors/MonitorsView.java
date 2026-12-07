@@ -142,14 +142,10 @@ public class MonitorsView implements View {
                 .preserveRatio(true)
                 .apply(thumbnail -> showWallpaper(thumbnail, monitor, size))
                 .build(),
-            areas,
-            LabelBuilder.create()
-                .id("number")
-                .text(String.valueOf(number))
-                .style(LABEL_STYLE)
-                // The number sits on the areas, so it must not catch the dropped files.
-                .mouseTransparent(true)
-                .build()
+            // Under the areas, so the controls of the areas stay on top of it.
+            LabelBuilder.create().id("number").text(String.valueOf(number)).style(LABEL_STYLE)
+                .build(),
+            areas
         )
             .id("frame")
             .prefWidth(size.width())
